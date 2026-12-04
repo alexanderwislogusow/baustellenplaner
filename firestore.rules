@@ -1,8 +1,71 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if request.auth != null;
+
+    function signedIn() { return request.auth != null; }
+    function userPath() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+    function role() {
+      return signedIn() && exists(userPath()) ? get(userPath()).data.get('role', 'neu') : 'neu';
+    }
+    function isAdmin() { return role() == 'admin'; }
+    function cfg() {
+      return exists(/databases/$(database)/documents/settings/roles)
+        ? get(/databases/$(database)/documents/settings/roles).data : {};
+    }
+    function defaults() {
+      return {
+        'mitarbeiter': {'abhaken': true, 'notizen': true, 'zusatz': true, 'matstatus': true, 'matbearb': true, 'projstatus': true, 'alleprojekte': true},
+        'azubi': {'abhaken': true, 'notizen': true, 'alleprojekte': true},
+        'sub': {'abhaken': true, 'notizen': true}
+      };
+    }
+    function can(c) {
+      return signedIn() && (isAdmin() ||
+        cfg().get('caps', {}).get(role(), {}).get(c, defaults().get(role(), {}).get(c, false)));
+    }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function seesProject(pid) {
+      let p = get(/databases/$(database)/documents/projects/$(pid)).data;
+      return can('alleprojekte') || request.auth.uid in p.get('members', []);
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.role == 'neu'
+        && request.resource.data.keys().hasOnly(['role', 'name', 'email', 'createdAt']);
+      allow update: if signedIn() && (
+        (isAdmin() && changed().hasOnly(['role', 'name', 'email']))
+        || (request.auth.uid == uid && changed().hasOnly(['name'])));
+      allow delete: if isAdmin();
+    }
+
+    match /settings/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /projects/{pid} {
+      allow read: if signedIn() && (can('alleprojekte') || request.auth.uid in resource.data.get('members', []));
+      allow create: if can('projanlegen');
+      allow delete: if can('projloeschen');
+      allow update: if signedIn()
+        && (can('alleprojekte') || request.auth.uid in resource.data.get('members', []))
+        && (isAdmin()
+          || (changed().hasOnly(['status', 'archived']) && can('projstatus'))
+          || (changed().hasOnly(['name']) && can('projanlegen'))
+          || (changed().hasOnly(['materials']) && can('matbearb'))
+          || (changed().hasOnly(['matStatus']) && (can('matstatus') || can('matbearb'))));
+
+      match /rooms/{rid} {
+        allow read: if signedIn() && seesProject(pid);
+        allow create: if can('projanlegen');
+        allow delete: if can('projloeschen');
+        allow update: if signedIn() && seesProject(pid)
+          && (isAdmin()
+            || (changed().hasOnly(['tasks']) && (can('abhaken') || can('zusatz')))
+            || (changed().hasOnly(['notes']) && can('notizen')));
+      }
     }
   }
 }
