@@ -1,0 +1,1 @@
+window.APP={v:'1.1.0',notes:[{v:'1.1.0',date:'04.12.2026',items:['Neue Meldung, wenn eine neue Version der App bereitsteht','Neuer Menüpunkt „Was ist neu?“']},{v:'1.0.0',date:'04.12.2026',items:['Projekte online für alle Mitarbeiter','Haken werden sofort bei allen angezeigt','App lässt sich installieren','Startprojekte werden automatisch angelegt']}]};
