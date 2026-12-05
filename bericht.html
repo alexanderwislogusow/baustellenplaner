@@ -1,0 +1,289 @@
+<!DOCTYPE html><html lang='de'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'><meta name='theme-color' content='#2563eb'><title>Berichte und Zeiten</title><style>
+:root{--bg:#f3f5f9;--card:#fff;--text:#0f172a;--muted:#64748b;--line:#e3e8f0;--pri:#2563eb;--pri2:rgba(37,99,235,.12);--ok:#16a34a;--ok2:#e8f7ee;--bad:#dc2626;--warn:#d97706;--warn2:#fff4e0;--in:#f3f5f9;--shadow:0 1px 3px rgba(16,24,40,.08)}
+html[data-theme=dark]{color-scheme:dark;--bg:#0e1420;--card:#182131;--text:#e6ebf5;--muted:#94a3b8;--line:#263145;--ok:#4ade80;--ok2:#12301f;--bad:#f87171;--warn:#fbbf24;--warn2:#3a2c10;--in:#0e1420;--shadow:0 1px 3px rgba(0,0,0,.4)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+body{background:var(--bg);color:var(--text);padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+button{border:none;background:none;color:inherit;cursor:pointer;font-size:1rem}a{color:inherit;text-decoration:none}
+main{max-width:640px;margin:0 auto;padding:0 14px}
+.top{position:sticky;top:0;z-index:20;background:var(--bg);padding:12px 14px 8px;max-width:640px;margin:0 auto;display:flex;align-items:center;gap:10px}
+.top h1{font-size:1.3rem;font-weight:800;letter-spacing:-.02em}.sub{font-size:.72rem;color:var(--muted);margin-top:2px}
+.icb{width:40px;height:40px;border-radius:12px;background:var(--card);box-shadow:var(--shadow);display:grid;place-items:center;flex:none}
+.avatar{width:40px;height:40px;border-radius:50%;background:var(--pri);color:#fff;font-weight:800;display:grid;place-items:center;flex:none}
+select,input,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;font-size:1rem;background:var(--in);color:var(--text);font-family:inherit}
+textarea{min-height:92px;resize:vertical}
+label{display:block;font-size:.7rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:8px 0 4px}
+.card{background:var(--card);border-radius:18px;box-shadow:var(--shadow);padding:14px;margin-bottom:12px}.card h3{font-size:1rem;margin-bottom:4px}
+.sec{display:flex;align-items:center;justify-content:space-between;margin:16px 2px 8px;font-size:.76rem;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.lnk{color:var(--pri);font-weight:700;font-size:.8rem;text-transform:none;letter-spacing:0}.mut{color:var(--muted);font-size:.8rem}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rw{display:flex;gap:8px;align-items:center}
+.rw3{display:grid;grid-template-columns:1fr 1fr 1fr .8fr;gap:8px;align-items:end;margin-top:2px}.std{text-align:center}.std b{display:block;padding:11px 0;font-size:1rem}
+.pr{border-top:1px solid var(--line);padding:10px 0}.pr:first-child{border-top:none;padding-top:0}
+.ib{color:var(--muted);width:36px;height:36px;display:grid;place-items:center;flex:none;border-radius:10px}
+.add{display:flex;gap:6px;align-items:center;justify-content:center;width:100%;border:2px dashed var(--line);border-radius:14px;padding:11px;color:var(--muted);font-weight:700;margin-top:8px}
+.btn{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-weight:700;font-size:.9rem;display:inline-flex;gap:7px;align-items:center;justify-content:center}
+.btn.p{background:var(--pri);border-color:var(--pri);color:#fff}.btn.big{padding:16px;font-size:1rem;flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}.chip{border:1.5px solid var(--line);border-radius:20px;padding:7px 12px;font-size:.82rem;font-weight:700;color:var(--muted)}.chip.on{border-color:var(--pri);background:var(--pri2);color:var(--pri)}
+.tm{text-align:center;padding:18px 14px}.tm .big{font-size:2.6rem;font-weight:800;letter-spacing:.02em;margin:6px 0 14px;font-variant-numeric:tabular-nums}
+.startb,.stopb{width:100%;padding:18px;border-radius:16px;color:#fff;font-weight:800;font-size:1.1rem;display:flex;gap:10px;align-items:center;justify-content:center}.startb{background:var(--ok);color:#06210f}.stopb{background:var(--bad)}
+.lbl{font-size:.78rem;font-weight:700;color:var(--muted)}
+.er{display:flex;gap:6px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}.er>div:first-child{flex:1;min-width:0}.hh{font-weight:800;font-variant-numeric:tabular-nums}
+.dh{display:flex;justify-content:space-between;font-weight:800;font-size:.85rem;margin-top:10px}
+.sums{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}.sums div{background:var(--card);border-radius:16px;box-shadow:var(--shadow);padding:12px;text-align:center}.sums b{display:block;font-size:1.4rem;color:var(--pri)}.sums span{font-size:.72rem;color:var(--muted);font-weight:700}
+.big2{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:var(--card);border-radius:18px;box-shadow:var(--shadow);padding:16px;margin-bottom:12px}.big2 .ico{width:48px;height:48px;border-radius:14px;background:var(--pri2);color:var(--pri);display:grid;place-items:center;flex:none}.big2 b{display:block;font-size:1.05rem}.big2 span{font-size:.8rem;color:var(--muted)}
+.nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 10px calc(8px + env(safe-area-inset-bottom));z-index:30}.nav div{display:flex;width:100%;max-width:640px;gap:6px}
+.nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:.7rem;font-weight:700;color:var(--muted);padding:7px 2px;border-radius:12px}.nav button.on{color:var(--pri);background:var(--pri2)}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom));z-index:30;display:flex;justify-content:center}.bar>div{display:flex;gap:10px;width:100%;max-width:640px}.bar .btn{flex:1;padding:14px}
+.sig{position:relative;background:#fff;border:1.5px solid var(--line);border-radius:14px;height:150px;margin-top:6px;overflow:hidden}.sig canvas{width:100%;height:100%;display:block;touch-action:none}
+.sig .hint{position:absolute;left:12px;top:8px;font-size:.72rem;color:#94a3b8;pointer-events:none}.sig.has .hint{display:none}.sig .clr{position:absolute;right:8px;top:8px;background:#eef1f6;color:#475569;border-radius:8px;padding:4px 9px;font-size:.75rem;font-weight:700}
+.strip{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px}.ph{position:relative;flex:none;width:84px;height:84px;border-radius:12px;overflow:hidden;border:3px solid transparent}.ph img{width:100%;height:100%;object-fit:cover;display:block}.ph.on{border-color:var(--pri)}
+.ph .ck{position:absolute;right:4px;top:4px;width:22px;height:22px;border-radius:50%;background:var(--pri);color:#fff;display:none;place-items:center}.ph.on .ck{display:grid}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.gp{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;background:var(--line)}.gp img{width:100%;height:100%;object-fit:cover;display:block}.gp .tag{position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.6);color:#fff;font-size:.62rem;font-weight:700;border-radius:6px;padding:2px 6px}
+.opt{display:flex;gap:10px;align-items:center;border:2px solid var(--line);border-radius:14px;padding:12px;margin-bottom:8px;font-weight:700;text-transform:none;letter-spacing:0;font-size:.95rem;color:var(--text)}.opt input{width:22px;height:22px;flex:none;padding:0}.opt:has(input:checked){border-color:var(--pri);background:var(--pri2)}
+details summary{font-weight:700;cursor:pointer;color:var(--pri)}
+.rep{display:flex;gap:10px;align-items:flex-start}.rep .ico{width:40px;height:40px;border-radius:12px;background:var(--pri2);color:var(--pri);display:grid;place-items:center;flex:none}
+.tag2{display:inline-block;font-size:.68rem;font-weight:800;border-radius:7px;padding:2px 7px;margin:4px 4px 0 0}.tag2.ok{background:var(--ok2);color:var(--ok)}.tag2.w{background:var(--warn2);color:var(--warn)}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.empty{text-align:center;color:var(--muted);padding:30px 10px;font-size:.9rem}
+.ov{position:fixed;inset:0;background:rgba(5,10,20,.6);z-index:60;display:flex;align-items:center;justify-content:center;padding:16px}.mb{background:var(--card);border-radius:20px;padding:18px;width:100%;max-width:420px;max-height:90vh;overflow:auto}.lb img{max-width:100%;max-height:68vh;display:block;margin:0 auto 10px;border-radius:12px}
+#toast{position:fixed;left:50%;bottom:104px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:.85rem;z-index:80;opacity:0;transition:.2s;pointer-events:none;max-width:90vw}#toast.show{opacity:1}
+#print{display:none}
+@media print{body{background:#fff;padding:0}body>*:not(#print){display:none!important}#print{display:block;color:#000;background:#fff;font-size:11pt;line-height:1.35}#print h1{font-size:20pt}.ph1{display:flex;justify-content:space-between;border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:12px}.ph1 .r{text-align:right}#print table{width:100%;border-collapse:collapse;margin:8px 0 12px}#print th,#print td{border:1px solid #888;padding:5px 7px;text-align:left;vertical-align:top;font-size:10.5pt}#print th{background:#eee}#print .kv th{width:32%}#print h2{font-size:12pt;margin:12px 0 4px}#print .txt{white-space:pre-wrap;border:1px solid #888;padding:7px;min-height:40px}#print .figs{display:grid;grid-template-columns:1fr 1fr;gap:8px}#print .figs div{break-inside:avoid;font-size:9pt}#print .figs img{width:100%;max-height:230px;object-fit:contain;border:1px solid #bbb}#print .sigs{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:22px;break-inside:avoid}#print .sigs img{height:70px;display:block}#print .sigs .ln{border-top:1px solid #000;margin-top:4px;padding-top:3px;font-size:9.5pt}#print .box{height:70px}}
+</style></head><body><div id='app'></div><div id='toast'></div><div id='print'></div><input type='file' id='fCam' accept='image/*' capture='environment' hidden><input type='file' id='fGal' accept='image/*' multiple hidden>
+<script type='module'>
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
+import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,onSnapshot,getDoc,setDoc,updateDoc,deleteDoc,writeBatch,query,where} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+const firebaseConfig={apiKey:'AIzaSyAOM2mMPa3gqVrpJaRMBz0WU0BqsWARF4s',authDomain:'baustellen-5f0ff.firebaseapp.com',projectId:'baustellen-5f0ff',storageBucket:'baustellen-5f0ff.firebasestorage.app',messagingSenderId:'990117606779',appId:'1:990117606779:web:cd4ac7b4162e246d26b9de'};
+const app=initializeApp(firebaseConfig);const auth=getAuth(app);const db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;').replace(/'/g,'&#39;');
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const todayS=()=>ymd(new Date());
+const nowT=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
+const hhmm=ts=>{const d=new Date(ts);return pad(d.getHours())+':'+pad(d.getMinutes())};
+const fmtD=s=>{if(!s)return '';const p=s.split('-');return p[2]+'.'+p[1]+'.'+p[0]};
+const DAYS=['So','Mo','Di','Mi','Do','Fr','Sa'];
+const dayName=s=>DAYS[new Date(s+'T12:00:00').getDay()];
+const tmin=t=>{if(!t)return 0;const p=t.split(':');return (+p[0])*60+(+p[1]||0)};
+const dur=(a,b,pa)=>{let m=tmin(b)-tmin(a);if(m<0)m+=1440;m-=(+pa||0);return Math.max(m,0)};
+const hm=m=>Math.floor(m/60)+':'+pad(m%60);
+const dec=m=>(Math.round(m/60*100)/100).toString().replace('.',',');
+const fmtDur=ms=>{const s=Math.floor(ms/1000);return pad(Math.floor(s/3600))+':'+pad(Math.floor(s%3600/60))+':'+pad(s%60)};
+const addDays=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return ymd(d)};
+const weekStart=()=>{const d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7));return ymd(d)};
+const BLANK='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+const CATS=['Vorher','Nachher','Mangel','Sonstiges'];
+const lg=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const ls=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const L={get cat(){return lg('bCat')||'Vorher'},set cat(v){ls('bCat',v)},get room(){return lg('bRoom')||''},set room(v){ls('bRoom',v)},get firma(){return lg('bFirma')||''},set firma(v){ls('bFirma',v)},get ag(){return lg('bAg')||''},set ag(v){ls('bAg',v)}};
+const getRun=()=>{try{return JSON.parse(lg('bRun'))}catch(e){return null}};
+const setRun=r=>ls('bRun',r?JSON.stringify(r):'');
+let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400)}
+const fail=e=>{console.error(e);toast('Fehler: '+(e&&(e.code||e.message)||'unbekannt'))};
+function applyTheme(){const v=lg('theme')||'auto';const dark=v==='dark'||(v==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);const r=document.documentElement;r.setAttribute('data-theme',dark?'dark':'light');const hex=lg('accent')||'#2563eb';r.style.setProperty('--pri',hex);const n=parseInt(hex.replace('#',''),16)||0;r.style.setProperty('--pri2','rgba('+((n>>16)&255)+','+((n>>8)&255)+','+(n&255)+','+(dark?.22:.12)+')');const m=document.querySelector('meta[name=theme-color]');if(m)m.content=dark?'#0e1420':hex}
+
+let me=null,authReady=false,myUser=null,settings={},projects=[],rowsZ=[],rowsB=[],rowsF=[],rowsR=[],projMode=null,allDenied=null,deniedRole=null,msg='',subKey='';
+const unsub={};
+const S={tab:'zeit',form:null,edit:null,modal:null,lbId:null,filter:'Alle',pick:null,pickCat:null,proj:lg('berichtProj')||''};
+const role=()=>myUser?(myUser.role||'neu'):null;
+const enforce=()=>settings.enforce===true;
+const DEFC={mitarbeiter:{berichte:true,berichtealle:true,alleprojekte:true},azubi:{berichte:true,alleprojekte:true},sub:{berichte:true},neu:{}};
+const capsOf=r=>r==='admin'?{berichte:true,berichtealle:true,alleprojekte:true}:Object.assign({},DEFC[r]||{},(settings.caps||{})[r]||{});
+const canB=()=>!enforce()||role()==='admin'||!!capsOf(role()).berichte;
+const viewAll=()=>role()==='admin'||(!!capsOf(role()).berichtealle&&deniedRole!==role());
+const myUid=()=>me?me.uid:'';
+const myName=()=>(myUser&&myUser.name)||(me&&me.displayName)||(me&&me.email||'').split('@')[0]||'Unbekannt';
+const pn=id=>(projects.find(p=>p.id===id)||{name:'Projekt'}).name;
+const entMin=e=>dur(e.from,e.to,e.pause);
+const zRows=()=>rowsZ.slice().sort((a,b)=>(b.date+b.from).localeCompare(a.date+a.from));
+const fRows=()=>rowsF.slice().sort((a,b)=>b.ts-a.ts);
+const roomOpts=()=>rowsR.concat(['Außen / Sonstiges']);
+const canZ=e=>e.uid===myUid()||role()==='admin';
+
+function wantMode(){if(enforce()&&role()!==null&&role()!=='admin'&&!capsOf(role()).alleprojekte)return 'mine';if(allDenied!==null&&allDenied===String(role()))return 'mine';return 'all'}
+function ensureProj(){if(!projects.find(p=>p.id===S.proj)){S.proj=projects.length?projects[0].id:''}ls('berichtProj',S.proj)}
+function startProjects(mode){if(unsub.p)unsub.p();projMode=mode;const src=mode==='mine'?query(collection(db,'projects'),where('members','array-contains',me.uid)):collection(db,'projects');unsub.p=onSnapshot(src,snap=>{msg='';projects=snap.docs.map(d=>Object.assign({id:d.id},d.data())).filter(p=>(p.status||(p.archived?'beendet':'inarbeit'))!=='beendet').sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));ensureProj();subData();refresh()},e=>{if(mode==='all'&&e.code==='permission-denied'){allDenied=String(role());startProjects('mine');return}projects=[];msg='Kein Zugriff – bitte beim Admin melden.';refresh()})}
+function subData(){const pid=S.proj;const key=pid+'|'+(viewAll()?'a':'m')+'|'+myUid();if(key===subKey)return;subKey=key;['z','b','f','r'].forEach(k=>{if(unsub[k]){unsub[k]();unsub[k]=null}});rowsZ=[];rowsB=[];rowsF=[];rowsR=[];if(!pid||!me)return;const all=viewAll();
+ const mk=(name,set)=>{const base=collection(db,'projects',pid,name);const q=all?base:query(base,where('uid','==',me.uid));return onSnapshot(q,s=>{set(s.docs.map(d=>Object.assign({id:d.id},d.data())));refresh()},e=>{if(all&&e.code==='permission-denied'){deniedRole=role();subKey='';subData();return}console.error(e);msg='Zugriff verweigert ('+name+'). Bitte beim Admin melden.';refresh()})};
+ unsub.z=mk('zeiten',r=>{rowsZ=r});unsub.b=mk('berichte',r=>{rowsB=r});unsub.f=mk('fotos',r=>{rowsF=r});
+ unsub.r=onSnapshot(collection(db,'projects',pid,'rooms'),s=>{rowsR=s.docs.map(d=>d.data()).sort((a,b)=>(a.order||0)-(b.order||0)).map(x=>x.name);refresh()},()=>{})}
+function afterRole(){const w=wantMode();if(me&&w!==projMode)startProjects(w);subData();refresh()}
+function refresh(){if(S.form||S.modal)return;render()}
+
+function loadImg(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file);const i=new Image();i.onload=()=>{URL.revokeObjectURL(u);res(i)};i.onerror=()=>rej(new Error('Bild nicht lesbar'));i.src=u})}
+function scaled(img,max,q){const r=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*r));c.height=Math.max(1,Math.round(img.height*r));c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)}
+async function addPhoto(file,cat,room){const img=await loadImg(file);let q=.7,full=scaled(img,1500,q);while(full.length>900000&&q>.35){q-=.1;full=scaled(img,1500,q)}const thumb=scaled(img,280,.5);const col=collection(db,'projects',S.proj,'fotos');const id=doc(col).id;const ts=Date.now();const b=writeBatch(db);b.set(doc(col,id),{uid:me.uid,name:myName(),cat,room:room||'',ts,thumb});b.set(doc(db,'projects',S.proj,'fotoFull',id),{uid:me.uid,ts,data:full});b.commit().catch(fail);if(!rowsF.find(x=>x.id===id))rowsF.push({id,uid:me.uid,name:myName(),cat,room:room||'',ts,thumb});return id}
+async function loadFull(pid,id){try{const s=await getDoc(doc(db,'projects',pid,'fotoFull',id));return s.exists()?s.data().data:null}catch(e){return null}}
+
+const I={clock:"<circle cx='12' cy='12' r='9'/><path d='M12 7v5l3 2'/>",doc:"<path d='M6 3h9l4 4v14H6z'/><path d='M14 3v5h5M9 13h6M9 17h6'/>",cam:"<path d='M4 8h3l2-3h6l2 3h3v11H4z'/><circle cx='12' cy='13' r='3.5'/>",arch:"<rect x='3' y='4' width='18' height='5' rx='1'/><path d='M5 9v10h14V9M10 13h4'/>",plus:"<path d='M12 5v14M5 12h14'/>",x:"<path d='M6 6l12 12M18 6L6 18'/>",check:"<path d='M5 12l5 5 9-10'/>",share:"<circle cx='18' cy='5' r='3'/><circle cx='6' cy='12' r='3'/><circle cx='18' cy='19' r='3'/><path d='M8.6 13.5l6.8 4M15.4 6.5l-6.8 4'/>",print:"<path d='M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2M6 14h12v7H6z'/>",trash:"<path d='M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14'/>",play:"<path d='M7 4l13 8-13 8z'/>",stop:"<rect x='6' y='6' width='12' height='12' rx='2'/>",edit:"<path d='M4 20h4L19 9l-4-4L4 16z'/>",back:"<path d='M15 18l-6-6 6-6'/>",img:"<rect x='3' y='4' width='18' height='16' rx='2'/><circle cx='9' cy='10' r='1.6'/><path d='M4 18l5-5 4 4 3-3 4 4'/>"};
+const ic=(n,s=20)=>`<svg width='${s}' height='${s}' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${I[n]}</svg>`;
+
+function topHtml(){const ini=((myName()||'?')[0]||'?').toUpperCase();return `<div class='top'><a class='icb' href='index.html'>${ic('back')}</a><div style='flex:1;min-width:0'><h1>Berichte &amp; Zeiten</h1><div class='sub'>${esc(myName())}</div></div><select id='projSel' style='width:auto;max-width:44%'>${projects.map(p=>`<option value='${esc(p.id)}' ${p.id===S.proj?'selected':''}>${esc(p.name)}</option>`).join('')}</select><button class='avatar' data-a='prof'>${esc(ini)}</button></div>`}
+function navHtml(){const t=(k,i,l)=>`<button class='${S.tab===k?'on':''}' data-a='tab' data-t='${k}'>${ic(i,22)}${l}</button>`;return `<div class='nav'><div>${t('zeit','clock','Zeit')}${t('bericht','doc','Berichte')}${t('fotos','cam','Fotos')}${t('archiv','arch','Archiv')}</div></div>`}
+function zeitHtml(){
+ const run=getRun();const ed=S.edit?rowsZ.find(e=>e.id===S.edit):null;
+ let h=`<div class='card tm'>`+(run?`<div class='lbl'>Läuft seit ${hhmm(run.start)} Uhr · ${esc(pn(run.proj))}</div><div class='big' id='tm'>${fmtDur(Date.now()-run.start)}</div><button class='stopb' data-a='stop'>${ic('stop',22)} Feierabend / Stopp</button>`:`<div class='lbl'>${esc(pn(S.proj))}</div><div class='big'>00:00:00</div><button class='startb' data-a='start'>${ic('play',22)} Arbeit starten</button>`)+`</div>`;
+ const all=zRows();const ws=weekStart();const wk=all.filter(e=>e.date>=ws).reduce((a,e)=>a+entMin(e),0);const tot=all.reduce((a,e)=>a+entMin(e),0);
+ h+=`<div class='sums'><div><b>${hm(wk)}</b><span>Diese Woche (Std.)</span></div><div><b>${hm(tot)}</b><span>Gesamt Projekt (Std.)</span></div></div>`;
+ h+=`<div class='sec'><span>${ed?'Eintrag ändern':'Zeit nachtragen'}</span>${ed?`<button class='lnk' data-a='cancelEdit'>Abbrechen</button>`:''}</div><div class='card'><div class='g2'><div><label>Datum</label><input type='date' id='mDate' value='${ed?ed.date:todayS()}'></div><div><label>Pause</label><select id='mPause'>${[0,15,30,45,60].map(o=>`<option value='${o}' ${(ed?+ed.pause:30)===o?'selected':''}>${o} min</option>`).join('')}</select></div><div><label>Von</label><input type='time' id='mFrom' value='${ed?ed.from:'07:00'}'></div><div><label>Bis</label><input type='time' id='mTo' value='${ed?ed.to:'16:00'}'></div></div><label>Tätigkeit (optional)</label><input id='mNote' value='${ed?esc(ed.note):''}' placeholder='z. B. Spachteln EG'><button class='btn p' style='width:100%;margin-top:12px;padding:14px' data-a='saveEntry'>${ic('check')} ${ed?'Änderung speichern':'Eintrag speichern'}</button></div>`;
+ h+=`<div class='sec'><span>Zeiten</span><button class='lnk' data-a='printZeit'>Stundenzettel (PDF)</button></div>`;
+ if(!all.length)h+=`<div class='empty'>Noch keine Zeiten für dieses Projekt.<br>Tippe oben auf „Arbeit starten“.</div>`;
+ else{const days={};all.forEach(e=>(days[e.date]=days[e.date]||[]).push(e));h+=`<div class='card'>`+Object.keys(days).sort().reverse().map(d=>{const sum=days[d].reduce((a,e)=>a+entMin(e),0);return `<div class='dh'><span>${dayName(d)}, ${fmtD(d)}</span><span>${hm(sum)} Std.</span></div>`+days[d].map(e=>`<div class='er'><div><b>${esc(e.from)}–${esc(e.to)}</b> <span class='mut'>Pause ${esc(e.pause)} min</span>${e.uid!==myUid()?`<div class='mut'>${esc(e.name)}</div>`:''}${e.note?`<div class='mut'>${esc(e.note)}</div>`:''}</div><div class='hh'>${hm(entMin(e))}</div>${canZ(e)?`<button class='ib' data-a='editEntry' data-id='${esc(e.id)}'>${ic('edit',18)}</button><button class='ib' data-a='delEntry' data-id='${esc(e.id)}'>${ic('trash',18)}</button>`:''}</div>`).join('')}).join('')+`</div>`}
+ return h}
+function berichtHtml(){return `<div class='sec'><span>Neuen Bericht erstellen</span></div><button class='big2' data-a='newReport' data-t='regie'><span class='ico'>${ic('clock',26)}</span><span><b>Regiebericht</b><span>Stunden, Arbeiten und Material – vom Auftraggeber unterschreiben lassen</span></span></button><button class='big2' data-a='newReport' data-t='abnahme'><span class='ico'>${ic('check',26)}</span><span><b>Abnahmeprotokoll</b><span>Ergebnis, Mängel mit Foto und Frist, beide Unterschriften</span></span></button><div class='card'><div class='mut'>Tipp: Zeiten aus der Zeiterfassung und Fotos aus der Fotomappe werden mit einem Tipp übernommen. Unterschrift direkt mit dem Finger auf dem Display.</div></div>`}
+function fotosHtml(){const list=fRows().filter(p=>S.filter==='Alle'||p.cat===S.filter);
+ return `<div class='card'><div class='lbl'>Foto speichern als</div><div class='chips'>${CATS.map(c=>`<button class='chip ${L.cat===c?'on':''}' data-a='setCat' data-c='${c}'>${c}</button>`).join('')}</div><label>Raum (optional)</label><select id='roomSel'><option value=''>– kein Raum –</option>${roomOpts().map(r=>`<option ${L.room===r?'selected':''}>${esc(r)}</option>`).join('')}</select><div class='rw' style='margin-top:12px'><button class='btn p big' data-a='cam'>${ic('cam',22)} Kamera</button><button class='btn big' data-a='gal'>${ic('img',22)} Galerie</button></div></div><div class='sec'><span>Fotos (${list.length})</span></div><div class='chips' style='margin:0 0 10px'>${['Alle'].concat(CATS).map(c=>`<button class='chip ${S.filter===c?'on':''}' data-a='setFilter' data-c='${c}'>${c}</button>`).join('')}</div>${list.length?`<div class='grid'>${list.map(p=>`<button class='gp' data-a='openPh' data-id='${esc(p.id)}'><img src='${p.thumb||BLANK}' alt=''><span class='tag'>${esc(p.cat)}</span></button>`).join('')}</div>`:`<div class='empty'>Noch keine Fotos.<br>Tippe auf „Kamera“.</div>`}`}
+const repName=t=>t==='regie'?'Regiebericht':t==='abnahme'?'Abnahmeprotokoll':'Stundenzettel';
+function archivHtml(){const l=rowsB.slice().sort((a,b)=>b.createdAt-a.createdAt);if(!l.length)return `<div class='empty'>Noch keine Berichte gespeichert.</div>`;
+ return `<div class='sec'><span>Gespeicherte Berichte (${l.length})</span></div>`+l.map(r=>{const d=r.d;const sig=d.sigA&&d.sigB;const m=r.type==='abnahme'?(d.maengel||[]).length:0;return `<div class='card'><div class='rep'><span class='ico'>${ic(r.type==='regie'?'clock':'check',20)}</span><div style='flex:1;min-width:0'><b>${repName(r.type)} · ${fmtD(d.date)}</b><div class='mut'>${esc(pn(S.proj))}${d.ag?' · '+esc(d.ag):''}${r.uid!==myUid()?' · von '+esc(r.name):''}</div><span class='tag2 ${sig?'ok':'w'}'>${sig?'Beidseitig unterschrieben':'Unterschrift fehlt'}</span>${r.type==='abnahme'?`<span class='tag2 ${m?'w':'ok'}'>${m?m+' Mängel':'ohne Mängel'}</span>`:''}</div></div><div class='acts'><button class='btn p' data-a='printRep' data-id='${esc(r.id)}'>${ic('print',18)} PDF / Drucken</button><button class='btn' data-a='shareRep' data-id='${esc(r.id)}'>${ic('share',18)} Teilen</button>${role()==='admin'?`<button class='btn' data-a='delRep' data-id='${esc(r.id)}'>${ic('trash',18)}</button>`:''}</div></div>`}).join('')}
+function modalHtml(){
+ if(S.modal==='prof')return `<div class='ov' data-a='closeModal'><div class='mb' data-a='noop'><h3 style='margin-bottom:4px'>Profil</h3><div class='mut'>Name: ${esc(myName())} (änderst du in der Baustellenplaner-App unter „Mein Name“)</div><label>Firma</label><input id='uFirma' value='${esc(L.firma)}' placeholder='Firma des Subunternehmers'><button class='btn p' style='width:100%;margin-top:14px;padding:14px' data-a='saveUser'>Speichern</button></div></div>`;
+ if(S.modal==='lb'){const p=rowsF.find(x=>x.id===S.lbId);if(!p)return '';return `<div class='ov' data-a='closeModal'><div class='mb lb' data-a='noop'><img id='lbImg' src='${p.thumb||BLANK}' alt=''><div class='mut' style='margin-bottom:10px'>${esc(p.cat)}${p.room?' · '+esc(p.room):''} · ${fmtD(ymd(new Date(p.ts)))} ${hhmm(p.ts)} · ${esc(p.name)}</div><div class='rw'>${(p.uid===myUid()||role()==='admin')?`<button class='btn' style='flex:1' data-a='delPh' data-id='${esc(p.id)}'>${ic('trash',18)} Löschen</button>`:''}<button class='btn p' style='flex:1' data-a='closeModal'>Schließen</button></div></div></div>`}
+ return ''}
+
+function newDraft(type){
+ const d={proj:S.proj,date:todayS(),ag:L.ag,nameA:myName()+(L.firma?', '+L.firma:''),nameB:L.ag,sigA:'',sigB:'',photos:[],note:''};
+ if(type==='regie'){const es=rowsZ.filter(e=>e.uid===myUid()&&e.date===d.date);d.persons=es.length?es.map(e=>({n:e.name||myName(),v:e.from,b:e.to,p:String(e.pause)})):[{n:myName(),v:'07:00',b:'16:00',p:'30'}];Object.assign(d,{text:'',mats:[{n:'',m:''}],gers:[],anord:'',einw:''})}
+ else Object.assign(d,{leistung:'Malerarbeiten',art:'Endabnahme',teiln:'',zeit:nowT(),erg:'ohne',maengel:[],rest:''});
+ return {type,d}}
+function photoStrip(d){const l=fRows().slice(0,16);return `<div class='strip'>${l.map(p=>`<div class='ph ${d.photos.includes(p.id)?'on':''}' data-a='togPh' data-id='${esc(p.id)}'><img src='${p.thumb||BLANK}' alt=''><span class='ck'>${ic('check',14)}</span></div>`).join('')||`<div class='mut'>Noch keine Projektfotos – gleich eins aufnehmen.</div>`}</div><button class='add' data-a='formCam'>${ic('cam',18)} Foto aufnehmen</button>`}
+function sigHtml(d){const box=(k,l,nk)=>`<div class='lbl' style='margin-top:6px'>${l}</div><input data-f='${nk}' value='${esc(d[nk])}' placeholder='Name'><div class='sig ${d[k]?'has':''}'><canvas data-sig='${k}'></canvas><span class='hint'>Hier mit dem Finger unterschreiben</span><button class='clr' data-a='clrSig' data-s='${k}'>Löschen</button></div>`;return `<div class='sec'><span>Unterschriften</span></div><div class='card'>${box('sigA','Auftragnehmer','nameA')}<div style='height:12px'></div>${box('sigB','Auftraggeber','nameB')}</div>`}
+function regieHtml(d){
+ const tot=d.persons.reduce((a,x)=>a+dur(x.v,x.b,x.p),0);
+ let h=`<div class='sec'><span>Personal &amp; Zeiten</span><button class='lnk' data-a='fromZeit'>Aus Zeiterfassung</button></div><div class='card'>`+d.persons.map((x,i)=>`<div class='pr'><div class='rw'><input data-f='persons.${i}.n' value='${esc(x.n)}' placeholder='Name'><button class='ib' data-a='delPerson' data-i='${i}'>${ic('x',18)}</button></div><div class='rw3'><div><label>Von</label><input type='time' data-f='persons.${i}.v' value='${esc(x.v)}'></div><div><label>Bis</label><input type='time' data-f='persons.${i}.b' value='${esc(x.b)}'></div><div><label>Pause</label><select data-f='persons.${i}.p'>${[0,15,30,45,60].map(o=>`<option value='${o}' ${String(x.p)===String(o)?'selected':''}>${o}</option>`).join('')}</select></div><div class='std'><label>Std.</label><b id='ph${i}'>${dec(dur(x.v,x.b,x.p))}</b></div></div></div>`).join('')+`<button class='add' data-a='addPerson'>${ic('plus',18)} Person</button><div class='dh' style='margin-top:12px'><span>Gesamt</span><span><span id='phT'>${dec(tot)}</span> Std.</span></div></div>`;
+ h+=`<div class='sec'><span>Ausgeführte Arbeiten</span></div><div class='card'><textarea data-f='text' placeholder='Was wurde wo gemacht? (Ort, Menge, Arbeitsschritt)'>${esc(d.text)}</textarea></div>`;
+ h+=`<div class='sec'><span>Material</span></div><div class='card'>`+d.mats.map((x,i)=>`<div class='rw' style='margin-bottom:8px'><input data-f='mats.${i}.n' value='${esc(x.n)}' placeholder='Material'><input data-f='mats.${i}.m' value='${esc(x.m)}' placeholder='Menge' style='max-width:34%'><button class='ib' data-a='delMat' data-i='${i}'>${ic('x',18)}</button></div>`).join('')+`<button class='add' data-a='addMat'>${ic('plus',18)} Material</button></div>`;
+ const more=d.anord||d.einw||d.gers.length;
+ h+=`<details class='card' ${more?'open':''}><summary>Mehr Angaben (Geräte, Anordnung, Einwendungen)</summary><label>Angeordnet durch / vereinbart am</label><input data-f='anord' value='${esc(d.anord)}' placeholder='z. B. Herr Müller, mündlich am 03.12.'><label>Geräte</label>`+d.gers.map((x,i)=>`<div class='rw' style='margin-bottom:8px'><input data-f='gers.${i}.n' value='${esc(x.n)}' placeholder='Gerät'><input data-f='gers.${i}.m' value='${esc(x.m)}' placeholder='Std.' style='max-width:30%'><button class='ib' data-a='delGer' data-i='${i}'>${ic('x',18)}</button></div>`).join('')+`<button class='add' data-a='addGer'>${ic('plus',18)} Gerät</button><label>Einwendungen des Auftraggebers</label><textarea data-f='einw' style='min-height:64px'>${esc(d.einw)}</textarea></details>`;
+ h+=`<div class='sec'><span>Fotos zum Bericht</span></div><div class='card'>${photoStrip(d)}</div>`;return h}
+function abnahmeHtml(d){
+ const rad=(v,l)=>`<label class='opt'><input type='radio' name='erg' data-f='erg' value='${v}' ${d.erg===v?'checked':''}>${l}</label>`;
+ let h=`<div class='card'><label>Gewerk / Leistung</label><input data-f='leistung' value='${esc(d.leistung)}'><div class='g2'><div><label>Art</label><select data-f='art'>${['Endabnahme','Teilabnahme'].map(o=>`<option ${d.art===o?'selected':''}>${o}</option>`).join('')}</select></div><div><label>Uhrzeit</label><input type='time' data-f='zeit' value='${esc(d.zeit)}'></div></div><label>Teilnehmer</label><input data-f='teiln' value='${esc(d.teiln)}' placeholder='Namen und Funktion'></div>`;
+ h+=`<div class='sec'><span>Ergebnis</span></div>${rad('ohne','Abgenommen – ohne Mängel')}${rad('mit','Abgenommen – unter Vorbehalt der Mängel')}${rad('nein','Abnahme verweigert')}`;
+ h+=`<div class='sec'><span>Mängel (${d.maengel.length})</span></div><div class='card'>`+(d.maengel.length?d.maengel.map((x,i)=>{const pf=x.ph?rowsF.find(p=>p.id===x.ph):null;return `<div class='pr'><div class='rw'><b style='flex:1'>Mangel ${i+1}</b><button class='ib' data-a='delMangel' data-i='${i}'>${ic('x',18)}</button></div><textarea data-f='maengel.${i}.t' style='min-height:64px' placeholder='Beschreibung (Ort, Art, Umfang)'>${esc(x.t)}</textarea><div class='g2'><div><label>Raum</label><select data-f='maengel.${i}.r'>${roomOpts().map(r=>`<option ${x.r===r?'selected':''}>${esc(r)}</option>`).join('')}</select></div><div><label>Frist</label><input type='date' data-f='maengel.${i}.f' value='${esc(x.f)}'></div></div><div class='rw' style='margin-top:8px'>${pf?`<div class='ph' style='width:56px;height:56px'><img src='${pf.thumb||BLANK}' alt=''></div>`:''}<button class='btn' data-a='mangelCam' data-i='${i}'>${ic('cam',18)} ${x.ph?'Foto ersetzen':'Foto'}</button></div></div>`}).join(''):`<div class='mut'>Keine Mängel erfasst.</div>`)+`<button class='add' data-a='addMangel'>${ic('plus',18)} Mangel hinzufügen</button></div>`;
+ h+=`<div class='sec'><span>Restarbeiten &amp; Bemerkungen</span></div><div class='card'><label>Restarbeiten (mit Termin)</label><textarea data-f='rest' style='min-height:64px'>${esc(d.rest)}</textarea><label>Bemerkungen / Vorbehalte</label><textarea data-f='note' style='min-height:64px'>${esc(d.note)}</textarea></div>`;
+ h+=`<div class='sec'><span>Weitere Fotos</span></div><div class='card'>${photoStrip(d)}</div>`;return h}
+function formHtml(){const F=S.form,d=F.d;return `<div class='top'><button class='icb' data-a='closeForm'>${ic('back')}</button><div><h1>${repName(F.type)}</h1><div class='sub'>${esc(pn(d.proj))}</div></div></div><main><div class='card'><div class='g2'><div><label>Datum</label><input type='date' data-f='date' value='${esc(d.date)}'></div><div><label>Auftraggeber</label><input data-f='ag' value='${esc(d.ag)}' placeholder='Name'></div></div></div>${F.type==='regie'?regieHtml(d):abnahmeHtml(d)}${sigHtml(d)}</main><div class='bar'><div><button class='btn' data-a='saveRep' data-pdf='0'>Speichern</button><button class='btn p' data-a='saveRep' data-pdf='1'>${ic('print',18)} Speichern &amp; PDF</button></div></div>`}
+
+function render(){
+ const y=window.scrollY;let h;
+ if(!authReady)h=`<div class='empty'>Lade …</div>`;
+ else if(!me)h=`<div class='card' style='margin:20px 14px'><h3>Bitte anmelden</h3><div class='mut' style='margin:6px 0 12px'>Melde dich zuerst im Baustellenplaner an.</div><a class='btn p' href='index.html' style='width:100%'>Zum Baustellenplaner</a></div>`;
+ else if(S.form)h=formHtml();
+ else{let b;if(role()!==null&&!canB())b=`<div class='empty'>Dafür fehlt dir die Berechtigung.<br>Bitte melde dich beim Admin.</div>`;else if(!S.proj)b=`<div class='empty'>${msg||'Kein Projekt verfügbar. Bitte beim Admin melden.'}</div>`;else b=(msg?`<div class='card'><div class='mut'>${esc(msg)}</div></div>`:'')+(S.tab==='zeit'?zeitHtml():S.tab==='bericht'?berichtHtml():S.tab==='fotos'?fotosHtml():archivHtml());h=topHtml()+`<main>${b}</main>`+navHtml()}
+ $('app').innerHTML=h+modalHtml();window.scrollTo(0,y);
+ if(S.form)initSig();
+ if(S.modal==='lb'&&S.lbId){const pid=S.proj,id=S.lbId;loadFull(pid,id).then(x=>{const i=$('lbImg');if(i&&x&&S.lbId===id)i.src=x})}}
+function initSig(){document.querySelectorAll('canvas[data-sig]').forEach(c=>{const key=c.dataset.sig;const r=c.getBoundingClientRect();const dpr=window.devicePixelRatio||1;c.width=Math.max(300,Math.round(r.width*dpr));c.height=Math.max(150,Math.round(r.height*dpr));const x=c.getContext('2d');x.lineWidth=2.6*dpr;x.lineCap='round';x.lineJoin='round';x.strokeStyle='#0f172a';
+ if(S.form.d[key]){const im=new Image();im.onload=()=>x.drawImage(im,0,0,c.width,c.height);im.src=S.form.d[key]}
+ let dr=false,lx=0,ly=0;const pos=e=>{const b=c.getBoundingClientRect();return[(e.clientX-b.left)*c.width/b.width,(e.clientY-b.top)*c.height/b.height]};
+ c.onpointerdown=e=>{dr=true;c.setPointerCapture(e.pointerId);const q=pos(e);lx=q[0];ly=q[1];x.beginPath();x.moveTo(lx,ly);x.lineTo(lx+.1,ly+.1);x.stroke();e.preventDefault()};
+ c.onpointermove=e=>{if(!dr)return;const q=pos(e);x.beginPath();x.moveTo(lx,ly);x.lineTo(q[0],q[1]);x.stroke();lx=q[0];ly=q[1];e.preventDefault()};
+ const end=()=>{if(!dr)return;dr=false;S.form.d[key]=c.toDataURL('image/png');c.parentElement.classList.add('has');draftSave()};c.onpointerup=end;c.onpointercancel=end})}
+
+let dt;function draftSave(){clearTimeout(dt);dt=setTimeout(()=>{if(me)ls('bDraft_'+me.uid,S.form?JSON.stringify(S.form):'')},400)}
+function setPath(o,p,v){const k=p.split('.');let c=o;for(let i=0;i<k.length-1;i++)c=c[k[i]];c[k[k.length-1]]=v}
+function updateCalc(){if(!S.form||S.form.type!=='regie')return;let tot=0;S.form.d.persons.forEach((x,i)=>{const m=dur(x.v,x.b,x.p);tot+=m;const e=$('ph'+i);if(e)e.textContent=dec(m)});const t=$('phT');if(t)t.textContent=dec(tot)}
+function onField(e){const t=e.target;if(!S.form||!t.dataset||!t.dataset.f)return;setPath(S.form.d,t.dataset.f,t.type==='checkbox'?t.checked:t.value);if(t.dataset.f.startsWith('persons.'))updateCalc();draftSave()}
+document.addEventListener('input',onField);document.addEventListener('change',onField);
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='projSel'){S.proj=t.value;ls('berichtProj',S.proj);S.edit=null;subData();render()}if(t.id==='roomSel'){L.room=t.value}});
+
+function pickPhoto(cb,cat,gal){S.pick=cb||null;S.pickCat=cat||null;$(gal?'fGal':'fCam').click()}
+['fCam','fGal'].forEach(id=>$(id).addEventListener('change',async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;const cb=S.pick,cat=S.pickCat;S.pick=null;S.pickCat=null;toast('Foto wird gespeichert …');
+ try{for(const f of fs){const pid=await addPhoto(f,cat||L.cat,L.room);if(cb)cb(pid)}toast(fs.length>1?fs.length+' Fotos gespeichert':'Foto gespeichert')}catch(err){alert('Foto konnte nicht gespeichert werden: '+err.message)}
+ if(S.form)draftSave();render()}));
+
+const ACT={
+ noop(){},
+ tab(a){S.tab=a.dataset.t;render();window.scrollTo(0,0)},
+ prof(){S.modal='prof';render()},
+ closeModal(){S.modal=null;S.lbId=null;render()},
+ saveUser(){L.firma=$('uFirma').value.trim();S.modal=null;render();toast('Gespeichert')},
+ start(){setRun({proj:S.proj,start:Date.now()});render()},
+ stop(){const r=getRun();if(!r)return;const s=new Date(r.start),n=new Date();setDoc(doc(collection(db,'projects',r.proj,'zeiten')),{uid:me.uid,name:myName(),date:ymd(s),from:hhmm(r.start),to:hhmm(n.getTime()),pause:0,note:'',createdAt:Date.now()}).catch(fail);setRun(null);render();toast('Zeit gespeichert – Pause bei Bedarf über „Ändern“ eintragen')},
+ saveEntry(){const date=$('mDate').value,from=$('mFrom').value,to=$('mTo').value;if(!date||!from||!to){toast('Bitte Datum, Von und Bis ausfüllen');return}const o={date,from,to,pause:+$('mPause').value,note:$('mNote').value.trim()};
+ if(S.edit){updateDoc(doc(db,'projects',S.proj,'zeiten',S.edit),o).catch(fail);S.edit=null}else setDoc(doc(collection(db,'projects',S.proj,'zeiten')),Object.assign({uid:me.uid,name:myName(),createdAt:Date.now()},o)).catch(fail);render();toast('Eintrag gespeichert')},
+ editEntry(a){S.edit=a.dataset.id;render();window.scrollTo(0,300)},
+ cancelEdit(){S.edit=null;render()},
+ delEntry(a){if(confirm('Eintrag löschen?'))deleteDoc(doc(db,'projects',S.proj,'zeiten',a.dataset.id)).catch(fail)},
+ printZeit(){printZeit()},
+ setCat(a){L.cat=a.dataset.c;render()},
+ setFilter(a){S.filter=a.dataset.c;render()},
+ cam(){pickPhoto(null,null,false)},
+ gal(){pickPhoto(null,null,true)},
+ openPh(a){S.modal='lb';S.lbId=a.dataset.id;render()},
+ delPh(a){const id=a.dataset.id;const used=rowsB.some(r=>((r.d||{}).photos||[]).includes(id)||((r.d||{}).maengel||[]).some(m=>m.ph===id));if(!confirm(used?'Dieses Foto ist in einem gespeicherten Bericht. Trotzdem löschen?':'Foto löschen?'))return;const b=writeBatch(db);b.delete(doc(db,'projects',S.proj,'fotos',id));b.delete(doc(db,'projects',S.proj,'fotoFull',id));b.commit().catch(fail);rowsF=rowsF.filter(p=>p.id!==id);S.modal=null;S.lbId=null;render()},
+ newReport(a){S.form=newDraft(a.dataset.t);draftSave();render();window.scrollTo(0,0)},
+ closeForm(){if(!confirm('Entwurf verwerfen?'))return;S.form=null;draftSave();render()},
+ addPerson(){S.form.d.persons.push({n:'',v:'07:00',b:'16:00',p:'30'});render()},
+ delPerson(a){S.form.d.persons.splice(+a.dataset.i,1);render()},
+ addMat(){S.form.d.mats.push({n:'',m:''});render()},
+ delMat(a){S.form.d.mats.splice(+a.dataset.i,1);render()},
+ addGer(){S.form.d.gers.push({n:'',m:''});render()},
+ delGer(a){S.form.d.gers.splice(+a.dataset.i,1);render()},
+ addMangel(){S.form.d.maengel.push({t:'',r:roomOpts()[0],f:addDays(todayS(),14),ph:''});if(S.form.d.erg==='ohne')S.form.d.erg='mit';render()},
+ delMangel(a){S.form.d.maengel.splice(+a.dataset.i,1);render()},
+ mangelCam(a){const i=+a.dataset.i;pickPhoto(id=>{S.form.d.maengel[i].ph=id},'Mangel',false)},
+ formCam(){const d=S.form.d;pickPhoto(id=>{d.photos.push(id)},'Sonstiges',false)},
+ togPh(a){const d=S.form.d,id=a.dataset.id;const i=d.photos.indexOf(id);if(i>=0)d.photos.splice(i,1);else d.photos.push(id);a.classList.toggle('on');draftSave()},
+ fromZeit(){const d=S.form.d;const es=rowsZ.filter(e=>e.uid===myUid()&&e.date===d.date);if(!es.length){toast('Keine Zeiten für diesen Tag gefunden');return}d.persons=es.map(e=>({n:e.name||myName(),v:e.from,b:e.to,p:String(e.pause)}));render();toast('Zeiten übernommen')},
+ clrSig(a){const k=a.dataset.s;S.form.d[k]='';const c=document.querySelector('canvas[data-sig='+k+']');if(c){c.getContext('2d').clearRect(0,0,c.width,c.height);c.parentElement.classList.remove('has')}draftSave()},
+ saveRep(a){const F=S.form,d=F.d;
+  if(F.type==='regie'){if(!d.persons.some(x=>x.n.trim())){toast('Bitte mindestens eine Person eintragen');return}if(!d.text.trim()){toast('Bitte die ausgeführten Arbeiten beschreiben');return}}
+  if(F.type==='abnahme'&&d.erg==='mit'&&!d.maengel.length){toast('Bitte mindestens einen Mangel erfassen');return}
+  if(!d.sigB&&!confirm('Der Auftraggeber hat noch nicht unterschrieben. Trotzdem speichern?'))return;
+  if(!d.sigA&&!confirm('Der Auftragnehmer hat noch nicht unterschrieben. Trotzdem speichern?'))return;
+  const col=collection(db,'projects',d.proj,'berichte');const id=doc(col).id;const no=(F.type==='regie'?'RB':'AP')+'-'+d.date.replace(/-/g,'')+'-'+nowT().replace(':','');
+  const rep=JSON.parse(JSON.stringify({type:F.type,proj:d.proj,uid:me.uid,name:myName(),firma:L.firma,createdAt:Date.now(),no,d}));rep.id=id;
+  const out=Object.assign({},rep);delete out.id;setDoc(doc(col,id),out).catch(fail);
+  if(d.ag)L.ag=d.ag;S.form=null;draftSave();S.tab='archiv';rowsB.push(rep);render();window.scrollTo(0,0);toast('Bericht gespeichert');
+  if(a.dataset.pdf==='1')printReport(rep)},
+ printRep(a){const r=rowsB.find(x=>x.id===a.dataset.id);if(r)printReport(r)},
+ async shareRep(a){const r=rowsB.find(x=>x.id===a.dataset.id);if(!r)return;const d=r.d;const NL=String.fromCharCode(10);let t=repName(r.type)+' '+r.no+NL+pn(r.proj)+NL+'Datum: '+fmtD(d.date)+NL;
+  if(r.type==='regie')t+='Stunden gesamt: '+dec(d.persons.reduce((s,x)=>s+dur(x.v,x.b,x.p),0))+' Std.'+NL+d.text;
+  else t+='Ergebnis: '+(d.erg==='ohne'?'abgenommen ohne Mängel':d.erg==='mit'?'abgenommen unter Vorbehalt ('+d.maengel.length+' Mängel)':'Abnahme verweigert');
+  try{if(navigator.share)await navigator.share({title:repName(r.type),text:t});else{await navigator.clipboard.writeText(t);toast('Text kopiert')}}catch(e){}},
+ delRep(a){if(role()!=='admin')return;if(confirm('Bericht löschen?'))deleteDoc(doc(db,'projects',S.proj,'berichte',a.dataset.id)).catch(fail)}
+};
+document.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(!a)return;const f=ACT[a.dataset.a];if(f)f(a,e)});
+
+async function showPrint(h){$('print').innerHTML=h;const ims=[...$('print').querySelectorAll('img')];await Promise.all(ims.map(i=>i.decode?i.decode().catch(()=>{}):0));setTimeout(()=>window.print(),250)}
+const kv=(k,v)=>`<tr><th>${k}</th><td>${v||'&nbsp;'}</td></tr>`;
+async function printReport(r){
+ const d=r.d;const NL=String.fromCharCode(10);const figs=[];const fig=id=>{let i=figs.indexOf(id);if(i<0){figs.push(id);i=figs.length-1}return i+1};
+ let h=`<div class='ph1'><div><h1>${repName(r.type)}</h1><div>${esc(r.firma||L.firma)}</div></div><div class='r'>Nr. ${esc(r.no)}<br>${dayName(d.date)}, ${fmtD(d.date)}</div></div>`;
+ if(r.type==='regie'){const tot=d.persons.reduce((a,x)=>a+dur(x.v,x.b,x.p),0);
+  h+=`<table class='kv'>${kv('Bauvorhaben',esc(pn(r.proj)))}${kv('Auftraggeber',esc(d.ag))}${kv('Auftragnehmer',esc(d.nameA))}${d.anord?kv('Angeordnet durch / vereinbart',esc(d.anord)):''}</table>`;
+  h+=`<h2>Personal und Zeiten</h2><table><tr><th>Name</th><th>Von</th><th>Bis</th><th>Pause</th><th>Std.</th></tr>${d.persons.filter(x=>x.n.trim()).map(x=>`<tr><td>${esc(x.n)}</td><td>${esc(x.v)}</td><td>${esc(x.b)}</td><td>${esc(x.p)} min</td><td>${dec(dur(x.v,x.b,x.p))}</td></tr>`).join('')}<tr><th colspan='4'>Gesamt</th><th>${dec(tot)}</th></tr></table>`;
+  h+=`<h2>Ausgeführte Arbeiten</h2><div class='txt'>${esc(d.text)}</div>`;
+  const ms=d.mats.filter(x=>x.n.trim());if(ms.length)h+=`<h2>Material</h2><table><tr><th>Bezeichnung</th><th>Menge</th></tr>${ms.map(x=>`<tr><td>${esc(x.n)}</td><td>${esc(x.m)}</td></tr>`).join('')}</table>`;
+  const gs=d.gers.filter(x=>x.n.trim());if(gs.length)h+=`<h2>Geräte</h2><table><tr><th>Gerät</th><th>Std.</th></tr>${gs.map(x=>`<tr><td>${esc(x.n)}</td><td>${esc(x.m)}</td></tr>`).join('')}</table>`;
+  if(d.einw)h+=`<h2>Einwendungen des Auftraggebers</h2><div class='txt'>${esc(d.einw)}</div>`;
+ }else{
+  h+=`<table class='kv'>${kv('Bauvorhaben',esc(pn(r.proj)))}${kv('Auftraggeber',esc(d.ag))}${kv('Auftragnehmer',esc(d.nameA))}${kv('Gewerk / Leistung',esc(d.leistung))}${kv('Art der Abnahme',esc(d.art))}${kv('Datum / Uhrzeit',fmtD(d.date)+', '+esc(d.zeit)+' Uhr')}${kv('Teilnehmer',esc(d.teiln))}</table>`;
+  const bx=v=>v?'☒':'☐';
+  h+=`<h2>Ergebnis</h2><div class='txt'>${bx(d.erg==='ohne')} Die Leistung wird ohne Mängel abgenommen.${NL}${bx(d.erg==='mit')} Die Leistung wird unter Vorbehalt der unten genannten Mängel abgenommen.${NL}${bx(d.erg==='nein')} Die Abnahme wird verweigert.</div>`;
+  if(d.maengel.length)h+=`<h2>Festgestellte Mängel</h2><table><tr><th>Nr.</th><th>Ort</th><th>Beschreibung</th><th>Foto</th><th>Frist</th></tr>${d.maengel.map((m,i)=>`<tr><td>${i+1}</td><td>${esc(m.r)}</td><td>${esc(m.t)}</td><td>${m.ph?'Foto '+fig(m.ph):''}</td><td>${fmtD(m.f)}</td></tr>`).join('')}</table>`;
+  if(d.rest)h+=`<h2>Restarbeiten</h2><div class='txt'>${esc(d.rest)}</div>`;
+  if(d.note||d.erg==='mit')h+=`<h2>Vorbehalte und Bemerkungen</h2><div class='txt'>${d.erg==='mit'?bx(true)+' Bekannte Mängel werden vorbehalten.'+NL:''}${esc(d.note)}</div>`;
+ }
+ (d.photos||[]).forEach(id=>fig(id));
+ if(figs.length){let fh='';for(let i=0;i<figs.length;i++){const x=await loadFull(r.proj,figs[i]);if(x)fh+=`<div><img src='${x}' alt=''><br>Foto ${i+1}</div>`}if(fh)h+=`<h2>Fotos</h2><div class='figs'>${fh}</div>`}
+ const sg=(img,nm,l)=>`<div>${img?`<img src='${img}' alt=''>`:`<div class='box'></div>`}<div class='ln'>${l}: ${esc(nm)}<br>Ort, Datum: ${fmtD(d.date)}</div></div>`;
+ h+=`<div class='sigs'>${sg(d.sigA,d.nameA,'Auftragnehmer')}${sg(d.sigB,d.nameB,'Auftraggeber')}</div>`;
+ await showPrint(h)}
+async function printZeit(){const m=todayS().slice(0,7);const es=rowsZ.filter(e=>e.uid===myUid()&&e.date.startsWith(m)).sort((a,b)=>(a.date+a.from).localeCompare(b.date+b.from));if(!es.length){toast('Keine eigenen Zeiten in diesem Monat');return}
+ const tot=es.reduce((a,e)=>a+entMin(e),0);
+ const h=`<div class='ph1'><div><h1>Stundenzettel</h1><div>${esc(L.firma)}</div></div><div class='r'>Monat ${m.slice(5)}/${m.slice(0,4)}</div></div><table class='kv'>${kv('Bauvorhaben',esc(pn(S.proj)))}${kv('Mitarbeiter',esc(myName()))}</table><table><tr><th>Datum</th><th>Von</th><th>Bis</th><th>Pause</th><th>Std.</th><th>Tätigkeit</th></tr>${es.map(e=>`<tr><td>${dayName(e.date)}, ${fmtD(e.date)}</td><td>${esc(e.from)}</td><td>${esc(e.to)}</td><td>${esc(e.pause)} min</td><td>${dec(entMin(e))}</td><td>${esc(e.note)}</td></tr>`).join('')}<tr><th colspan='4'>Gesamt</th><th colspan='2'>${dec(tot)} Std.</th></tr></table><div class='sigs'><div><div class='box'></div><div class='ln'>Mitarbeiter: ${esc(myName())}</div></div><div><div class='box'></div><div class='ln'>Auftraggeber / Bauleitung</div></div></div>`;
+ await showPrint(h)}
+
+setInterval(()=>{const e=$('tm'),r=getRun();if(e&&r)e.textContent=fmtDur(Date.now()-r.start)},1000);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme);
+applyTheme();render();
+onAuthStateChanged(auth,user=>{authReady=true;me=user;
+ if(!user){Object.keys(unsub).forEach(k=>{if(unsub[k]){unsub[k]();unsub[k]=null}});projects=[];subKey='';projMode=null;render();return}
+ try{const dr=JSON.parse(lg('bDraft_'+user.uid));if(dr&&dr.d){S.form=dr;S.tab='bericht'}}catch(e){}
+ unsub.u=onSnapshot(doc(db,'users',user.uid),s=>{myUser=s.exists()?s.data():null;afterRole()},e=>console.error(e));
+ unsub.s=onSnapshot(doc(db,'settings','roles'),s=>{settings=s.exists()?s.data():{};afterRole()},e=>console.error(e));
+ startProjects('all');render();if(S.form)toast('Entwurf wiederhergestellt')});
+</script></body></html>

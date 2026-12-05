@@ -14,9 +14,9 @@ service cloud.firestore {
     }
     function defaults() {
       return {
-        'mitarbeiter': {'abhaken': true, 'notizen': true, 'zusatz': true, 'matstatus': true, 'matbearb': true, 'projstatus': true, 'alleprojekte': true},
-        'azubi': {'abhaken': true, 'notizen': true, 'alleprojekte': true},
-        'sub': {'abhaken': true, 'notizen': true}
+        'mitarbeiter': {'abhaken': true, 'notizen': true, 'zusatz': true, 'matstatus': true, 'matbearb': true, 'projstatus': true, 'alleprojekte': true, 'berichte': true, 'berichtealle': true},
+        'azubi': {'abhaken': true, 'notizen': true, 'alleprojekte': true, 'berichte': true},
+        'sub': {'abhaken': true, 'notizen': true, 'berichte': true}
       };
     }
     function can(c) {
@@ -27,6 +27,15 @@ service cloud.firestore {
     function seesProject(pid) {
       let p = get(/databases/$(database)/documents/projects/$(pid)).data;
       return can('alleprojekte') || request.auth.uid in p.get('members', []);
+    }
+    function ownOrAll(pid) {
+      return signedIn() && (resource.data.uid == request.auth.uid || (seesProject(pid) && can('berichtealle')));
+    }
+    function ownCreate(pid) {
+      return signedIn() && request.resource.data.uid == request.auth.uid && seesProject(pid) && can('berichte');
+    }
+    function ownEdit() {
+      return signedIn() && (isAdmin() || (resource.data.uid == request.auth.uid && can('berichte')));
     }
 
     match /users/{uid} {
@@ -65,6 +74,31 @@ service cloud.firestore {
           && (isAdmin()
             || (changed().hasOnly(['tasks']) && (can('abhaken') || can('zusatz')))
             || (changed().hasOnly(['notes']) && can('notizen')));
+      }
+
+      match /zeiten/{id} {
+        allow read: if ownOrAll(pid);
+        allow create: if ownCreate(pid);
+        allow update: if ownEdit() && request.resource.data.uid == resource.data.uid;
+        allow delete: if ownEdit();
+      }
+
+      match /berichte/{id} {
+        allow read: if ownOrAll(pid);
+        allow create: if ownCreate(pid);
+        allow delete: if isAdmin();
+      }
+
+      match /fotos/{id} {
+        allow read: if ownOrAll(pid);
+        allow create: if ownCreate(pid);
+        allow delete: if ownEdit();
+      }
+
+      match /fotoFull/{id} {
+        allow read: if ownOrAll(pid);
+        allow create: if ownCreate(pid);
+        allow delete: if ownEdit();
       }
     }
   }
