@@ -100,6 +100,15 @@ service cloud.firestore {
         allow create: if ownCreate(pid);
         allow delete: if ownEdit();
       }
+
+      match /verlauf/{id} {
+        allow read: if can('verlauf');
+        allow create: if signedIn()
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['ts', 'uid', 'name', 'k', 'text', 'room'])
+          && seesProject(pid);
+        allow delete: if isAdmin();
+      }
     }
   }
 }
