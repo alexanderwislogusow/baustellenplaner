@@ -37,11 +37,6 @@ service cloud.firestore {
     function ownEdit() {
       return signedIn() && (isAdmin() || (resource.data.uid == request.auth.uid && can('berichte')));
     }
-    function logCreate(pid) {
-      return signedIn() && request.resource.data.uid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['uid', 'name', 'ts', 'type', 'room', 'text'])
-        && seesProject(pid);
-    }
 
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
@@ -108,7 +103,7 @@ service cloud.firestore {
 
       match /verlauf/{id} {
         allow read: if signedIn() && can('verlauf');
-        allow create: if logCreate(pid);
+        allow create: if signedIn() && request.resource.data.uid == request.auth.uid && seesProject(pid);
         allow delete: if isAdmin();
       }
     }
