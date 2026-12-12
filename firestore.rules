@@ -102,7 +102,7 @@ service cloud.firestore {
       }
 
       match /verlauf/{id} {
-        allow read: if signedIn() && can('verlauf');
+        allow read: if can('verlauf');
         allow create: if signedIn() && request.resource.data.uid == request.auth.uid && seesProject(pid);
         allow delete: if isAdmin();
       }
