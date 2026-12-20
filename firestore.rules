@@ -101,6 +101,12 @@ service cloud.firestore {
         allow delete: if ownEdit();
       }
 
+      match /rundgang/{id} {
+        allow read: if signedIn() && seesProject(pid);
+        allow create: if ownCreate(pid);
+        allow delete: if ownEdit();
+      }
+
       match /verlauf/{id} {
         allow read: if can('verlauf');
         allow create: if signedIn() && request.resource.data.uid == request.auth.uid && seesProject(pid);
