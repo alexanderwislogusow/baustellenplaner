@@ -107,11 +107,44 @@ service cloud.firestore {
         allow delete: if ownEdit();
       }
 
+      match /rundgangShare/{id} {
+        allow read: if signedIn() && seesProject(pid);
+        allow create, update: if ownCreate(pid);
+        allow delete: if ownEdit();
+      }
+
       match /verlauf/{id} {
         allow read: if can('verlauf');
         allow create: if signedIn() && request.resource.data.uid == request.auth.uid && seesProject(pid);
         allow delete: if isAdmin();
       }
     }
+    // Externer 360°-Link: nur mit geheimem Token lesbar, nur solange aktiv.
+    // Kein Auflisten, damit Tokens nicht erraten/gesammelt werden können.
+    match /tourShares/{token} {
+      allow get: if resource.data.active == true
+        || (signedIn() && resource.data.uid == request.auth.uid) || isAdmin();
+      allow list: if false;
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.active == false
+        && seesProject(request.resource.data.projectId)
+        && can('berichte');
+      allow update: if signedIn() && can('berichte')
+        && (isAdmin() || resource.data.uid == request.auth.uid)
+        && request.resource.data.projectId == resource.data.projectId
+        && request.resource.data.uid == resource.data.uid;
+      allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+
+      match /rooms/{rid} {
+        allow get, list: if get(/databases/$(database)/documents/tourShares/$(token)).data.active == true
+          || isAdmin();
+        allow create: if signedIn() && can('berichte')
+          && get(/databases/$(database)/documents/tourShares/$(token)).data.uid == request.auth.uid;
+        allow update, delete: if isAdmin()
+          || (signedIn() && get(/databases/$(database)/documents/tourShares/$(token)).data.uid == request.auth.uid);
+      }
+    }
+
   }
 }
