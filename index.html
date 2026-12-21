@@ -38,7 +38,7 @@
 function syncTour(){const pid=S.view==='project'?activeId:null;if(pid===tourPid)return;if(tourUnsub){tourUnsub();tourUnsub=null}if(tourShareUnsub){tourShareUnsub();tourShareUnsub=null}tourPid=pid;tourSel=null;tourShare=null;tourPlace=false;tourPending=null;tourBuildBack=null;tourMove=null;tourBuildBusy=false;if(!pid)return;tourUnsub=onSnapshot(collection(db,'projects',pid,'rundgang'),snap=>{tourBy[pid]=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.at||0)-(b.at||0));if(pid===activeId&&S.tab==='tour'){if(panoFullOn())refreshPanoHot();else{if(panoState)panoKeep={id:panoState.id,yaw:panoState.yaw,pitch:panoState.pitch,fov:panoState.fov};render()}}},e=>console.error(e));tourShareUnsub=onSnapshot(doc(db,'projects',pid,'rundgangShare','current'),snap=>{tourShare=snap.exists()?snap.data():null;if(pid===activeId&&S.tab==='tour')render()},e=>console.error(e))}
 const tourRooms=()=>tourBy[activeId]||[];
 
-const tourShareUrl=()=>tourShare&&tourShare.active&&tourShare.token?new URL('rundgang.html?t='+encodeURIComponent(tourShare.token),location.href).href:'';
+const tourShareUrl=()=>tourShare&&tourShare.active&&tourShare.token?'https://rundgang.malercramer.gmbh/rundgang.html?t='+encodeURIComponent(tourShare.token):'';
 const tourShareData=()=>{const p=cur();const project=(p&&p.name)||'Projekt';return{title:'Malerbetrieb Cramer – 360°-Rundgang',text:'360°-Rundgang vom Malerbetrieb Cramer – '+project,url:tourShareUrl()}};
 function tourExportHtml(p){const rs=tourRooms();if(!rs.length)return'';const url=tourShareUrl();const may=can('berichte');
 let share='';
