@@ -104,9 +104,9 @@ service cloud.firestore {
       match /rundgang/{id} {
         allow read: if signedIn() && seesProject(pid);
         allow create: if ownCreate(pid);
-        // Pfeile (Hotspots) setzen/entfernen: nur das hotspots-Feld darf sich ändern.
+        // Pfeile setzen/entfernen oder Raum umbenennen: nur hotspots oder nur name darf sich ändern.
         allow update: if signedIn() && seesProject(pid) && can('berichte')
-          && changed().hasOnly(['hotspots']);
+          && (changed().hasOnly(['hotspots']) || changed().hasOnly(['name']));
         allow delete: if ownEdit();
       }
 
