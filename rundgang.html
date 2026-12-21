@@ -13,7 +13,7 @@ function fail(t){$('msg').innerHTML='<b>'+esc(t)+'</b>Der Link ist ungültig ode
 let rooms=[],sel=0,state=null,suppressClick=0;
 function drawChips(){$('chips').innerHTML=rooms.map((r,i)=>`<button class='chip ${i===sel?'on':''}' data-i='${i}'>${esc(r.name||'Raum')}</button>`).join('');
 document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>goRoom(+b.dataset.i))}
-const hotspotsOf=r=>Array.isArray(r&&r.hotspots)?r.hotspots.filter(h=>h&&h.target&&isFinite(h.yaw)&&isFinite(h.pitch)):[];
+const hotspotsOf=r=>{const seen=new Set();return (Array.isArray(r&&r.hotspots)?r.hotspots:[]).filter(h=>h&&h.target&&isFinite(h.yaw)&&isFinite(h.pitch)).filter(h=>{if(seen.has(h.target))return false;seen.add(h.target);return true})};
 function drawHot(){const r=rooms[sel];$('phot').innerHTML=hotspotsOf(r).map(h=>{const tg=rooms.find(x=>x.id===h.target);if(!tg||tg===r)return'';return `<button class='hot' data-id='${esc(tg.id)}' data-yaw='${+h.yaw}' data-pitch='${+h.pitch}' aria-label='Weiter in ${esc(tg.name||'Raum')}'><span class='arr'>↑</span><span class='hlab'>${esc(tg.name||'Raum')}</span></button>`}).join('');
 document.querySelectorAll('#phot .hot').forEach(b=>b.onclick=()=>{if(Date.now()-suppressClick<500)return;const i=rooms.findIndex(x=>x.id===b.dataset.id);if(i>=0)goRoom(i)})}
 function goRoom(i){sel=i;drawChips();drawHot();initPano()}
@@ -23,9 +23,13 @@ const cp=Math.cos(st.pitch),sp=Math.sin(st.pitch);const y2=cp*y+sp*z,z2=-sp*y+cp
 if(z>=-0.05)return null;const asp=w/Math.max(1,h),th=Math.tan(st.fov/2);
 const vx=(x/-z)/th,vy=(y/-z)/(th/asp),lx=(vx+1)/2,ty=(1-vy)/2;
 if(lx<-0.08||lx>1.08||ty<-0.08||ty>1.08)return null;return{x:lx*100,y:ty*100}}
-function positionHot(st){const box=$('box').getBoundingClientRect();
+function positionHot(st){const box=$('box').getBoundingClientRect();const placed=[];
 document.querySelectorAll('#phot .hot').forEach(b=>{const pos=project(+b.dataset.yaw,+b.dataset.pitch,st,box.width,box.height);
-if(!pos)b.style.display='none';else{b.style.display='flex';b.style.left=pos.x+'%';b.style.top=pos.y+'%'}})}
+if(!pos){b.style.display='none';return}
+let y=pos.y,g=0;while(g++<8&&placed.some(q=>Math.abs(q.x-pos.x)<20&&Math.abs(q.y-y)<27))y+=27;
+if(y>86){y=pos.y;g=0;while(g++<8&&placed.some(q=>Math.abs(q.x-pos.x)<20&&Math.abs(q.y-y)<27))y-=27}
+y=Math.max(10,Math.min(88,y));placed.push({x:pos.x,y});
+b.style.display='flex';b.style.left=pos.x+'%';b.style.top=y+'%'})}
 function initPano(){const r=rooms[sel];if(!r)return;$('pname').textContent=r.name||'Raum';const cv=$('cv');if(state&&state.load){if(state.id!==r.id)state.load(r);else positionHot(state);return}
 const gl=cv.getContext('webgl',{antialias:true});
 if(!gl){cv.outerHTML=`<img src='${r.img}' style='width:100%;height:100%;object-fit:cover;position:absolute;inset:0'>`;return}
