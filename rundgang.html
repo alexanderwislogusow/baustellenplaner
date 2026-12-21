@@ -43,8 +43,8 @@ const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.
 const loc=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
 const U=n=>gl.getUniformLocation(pr,n);
 const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-const st={id:r.id,yaw:0,pitch:0,fov:1.35,ready:false,seq:0};state=st;
-st.load=room=>{st.id=room.id;st.yaw=0;st.pitch=0;st.fov=1.35;st.ready=false;const seq=++st.seq;$('pname').textContent=room.name||'Raum';
+const st={id:r.id,yaw:0,pitch:0,fov:2.2,ready:false,seq:0};state=st;
+st.load=room=>{st.id=room.id;st.yaw=0;st.pitch=0;st.fov=2.2;st.ready=false;const seq=++st.seq;$('pname').textContent=room.name||'Raum';
 const img=new Image();img.onload=()=>{if(state!==st||st.seq!==seq)return;try{let src=img;const maxTex=gl.getParameter(gl.MAX_TEXTURE_SIZE)||4096;if(img.naturalWidth>maxTex||img.naturalHeight>maxTex){const sc=Math.min(maxTex/img.naturalWidth,maxTex/img.naturalHeight);const c=document.createElement('canvas');c.width=Math.max(2,Math.floor(img.naturalWidth*sc));c.height=Math.max(2,Math.floor(img.naturalHeight*sc));c.getContext('2d').drawImage(img,0,0,c.width,c.height);src=c}gl.bindTexture(gl.TEXTURE_2D,tex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,src);if(gl.getError()!==gl.NO_ERROR)throw new Error('texture');st.ready=true;draw()}catch(e){}};img.src=room.img};
 st.load(r);
 function draw(){if(state!==st)return;const box=$('box').getBoundingClientRect();const dpr=Math.min(devicePixelRatio||1,2);cv.width=Math.max(2,Math.round(box.width*dpr));cv.height=Math.max(2,Math.round(box.height*dpr));gl.viewport(0,0,cv.width,cv.height);gl.uniform1f(U('yaw'),st.yaw);gl.uniform1f(U('pitch'),st.pitch);gl.uniform1f(U('fov'),st.fov);gl.uniform1f(U('asp'),cv.width/cv.height);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);positionHot(st)}
