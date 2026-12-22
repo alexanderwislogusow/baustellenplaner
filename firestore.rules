@@ -34,6 +34,9 @@ service cloud.firestore {
     function ownCreate(pid) {
       return signedIn() && request.resource.data.uid == request.auth.uid && seesProject(pid) && can('berichte');
     }
+    function shareData(token) {
+      return get(/databases/$(database)/documents/tourShares/$(token)).data;
+    }
     function ownEdit() {
       return signedIn() && (isAdmin() || (resource.data.uid == request.auth.uid && can('berichte')));
     }
@@ -134,18 +137,25 @@ service cloud.firestore {
         && seesProject(request.resource.data.projectId)
         && can('berichte');
       allow update: if signedIn() && can('berichte')
-        && (isAdmin() || resource.data.uid == request.auth.uid)
-        && request.resource.data.projectId == resource.data.projectId
-        && request.resource.data.uid == resource.data.uid;
+        && ((isAdmin() || resource.data.uid == request.auth.uid)
+          && request.resource.data.projectId == resource.data.projectId
+          && request.resource.data.uid == resource.data.uid
+          // Automatischer Abgleich in denselben Link: Berechtigte dürfen nur
+          // Projektname/Zeitstempel der aktiven Freigabe aktualisieren.
+          || (resource.data.active == true && seesProject(resource.data.projectId)
+            && changed().hasOnly(['projectName', 'updatedAt'])));
       allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
 
       match /rooms/{rid} {
         allow get, list: if get(/databases/$(database)/documents/tourShares/$(token)).data.active == true
           || isAdmin();
-        allow create: if signedIn() && can('berichte')
-          && get(/databases/$(database)/documents/tourShares/$(token)).data.uid == request.auth.uid;
-        allow update, delete: if isAdmin()
-          || (signedIn() && get(/databases/$(database)/documents/tourShares/$(token)).data.uid == request.auth.uid);
+        // Erstellen beim Freigeben durch den Ersteller; danach automatischer Abgleich
+        // (Fotos/Namen/Pfeile/Marker) in denselben Link durch Berechtigte, solange aktiv.
+        allow create, update, delete: if isAdmin()
+          || (signedIn() && can('berichte')
+            && (shareData(token).uid == request.auth.uid
+              || (shareData(token).active == true
+                && seesProject(shareData(token).projectId))));
       }
     }
 
