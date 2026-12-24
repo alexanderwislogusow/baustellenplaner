@@ -67,6 +67,8 @@ service cloud.firestore {
           || (changed().hasOnly(['status', 'archived']) && can('projstatus'))
           || (changed().hasOnly(['name']) && can('projanlegen'))
           || (changed().hasOnly(['materials']) && can('matbearb'))
+          // Projektcode in bestehendes Projekt zusammenführen: Material/Werkzeug ergänzen.
+          || (changed().hasOnly(['materials', 'tools']) && can('projanlegen'))
           || (changed().hasOnly(['matStatus']) && (can('matstatus') || can('matbearb'))));
 
       match /rooms/{rid} {
@@ -76,6 +78,8 @@ service cloud.firestore {
         allow update: if signedIn() && seesProject(pid)
           && (isAdmin()
             || (changed().hasOnly(['tasks']) && (can('abhaken') || can('zusatz')))
+            // Zusammenführen: neue Aufgaben anhängen und fehlende Flächen/Längen ergänzen.
+            || (changed().hasOnly(['tasks', 'colorM2', 'floorM2', 'skirtingM']) && can('projanlegen'))
             || (changed().hasOnly(['notes']) && can('notizen')));
       }
 
