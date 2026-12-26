@@ -750,7 +750,7 @@ async function eqLabelSheet(id){
 }
 
 /* ===== QR-Etiketten-Download 40x30 mm (T50M Pro): PNG je Etikett, alle als ZIP =====
-   1200x900 px = 30 px/mm. QR links quadratisch mit Ruhezone, rechts kurzer Name + Code groß.
+   1200x900 px = 30 px/mm. Variante C: QR links ca. 17,8 mm mit Ruhezone, Name groß rechts, Code als große Zeile unten.
    ZIP wird ohne Fremd-Lib als Store-ZIP (unkomprimiert) erzeugt, damit es offline geht. */
 let eqZipBusy=false,eqZipAbort=false;
 const eqFilePart=v=>String(v||'').replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/Ä/g,'Ae').replace(/Ö/g,'Oe').replace(/Ü/g,'Ue').replace(/ß/g,'ss').replace(/[^A-Za-z0-9._-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60);
@@ -781,44 +781,53 @@ async function eqLabelCanvas(x){
   const W=1200,H=900,c=document.createElement('canvas');c.width=W;c.height=H;
   const ctx=c.getContext('2d');
   ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.fillStyle='#000';ctx.textBaseline='alphabetic';
+  /* Variante C: QR links (ca. 17,8 mm), Name groß rechts, Code als große Zeile unten.
+     Sicherer Rand rundum, damit der Thermodrucker nichts abschneidet. */
   const qr=window.qrcode(0,'M');qr.addData(eqUrl(x.id));qr.make();
-  const n=qr.getModuleCount(),box=780,cell=Math.max(1,Math.floor(box/(n+8))),size=cell*(n+8);
-  const qx=30+Math.floor((box-size)/2),qy=60+Math.floor((box-size)/2);
+  const n=qr.getModuleCount(),box=534,cell=Math.max(1,Math.floor(box/(n+8))),size=cell*(n+8);
+  const qx=45+Math.floor((box-size)/2),qy=55+Math.floor((box-size)/2);
   for(let r=0;r<n;r++)for(let col=0;col<n;col++)if(qr.isDark(r,col))ctx.fillRect(qx+(col+4)*cell,qy+(r+4)*cell,cell,cell);
-  const tx=845,tw=325;
-  ctx.fillRect(828,70,4,760);
+  const tx=612,tw=543,sepY=692;
   const name=String(x.name||x.id||'Gerät').trim();
-  let nameSize=52,nameLines=[];
-  for(let fs=96;fs>=52;fs-=4){
+  let nameSize=54,nameLines=[];
+  const nameWords=name.split(/\s+/).filter(Boolean);
+  for(let fs=108;fs>=54;fs-=2){
     ctx.font='800 '+fs+'px Arial, Helvetica, sans-serif';
     const lines=eqWrapText(ctx,name,tw);
-    if(lines.length<=3&&lines.length*fs*1.08<=470){nameSize=fs;nameLines=lines;break}
-    if(fs===52){nameLines=lines.slice(0,3);if(lines.length>3)nameLines[2]=eqEllipsis(ctx,nameLines[2],tw)}
+    const wordsFit=nameWords.every(w=>ctx.measureText(w).width<=tw);
+    if(wordsFit&&lines.length<=5&&lines.length*fs*1.12<=585){nameSize=fs;nameLines=lines;break}
+    if(fs===54){
+      nameLines=lines.slice(0,5);
+      if(lines.length>5)nameLines[4]=eqEllipsis(ctx,nameLines[4],tw);
+    }
   }
-  ctx.font='800 '+nameSize+'px Arial, Helvetica, sans-serif';
-  let y=70+nameSize;
-  for(const line of nameLines){ctx.fillText(line,tx,y);y+=nameSize*1.08}
+  ctx.font='800 '+nameSize+'px Arial, Helvetica, sans-serif';ctx.textAlign='left';
+  let y=58+nameSize;
+  for(const line of nameLines){ctx.fillText(line,tx,y);y+=nameSize*1.12}
+  ctx.fillRect(45,sepY,1110,4);
   const code=String(x.id||'').trim();
+  const codeW=1110;
   let codeSize=0,codeLines=[code];
-  for(let fs=80;fs>=34;fs-=2){
+  for(let fs=150;fs>=64;fs-=2){
     ctx.font='900 '+fs+'px Arial, Helvetica, sans-serif';
-    if(ctx.measureText(code).width<=tw){codeSize=fs;break}
+    if(ctx.measureText(code).width<=codeW){codeSize=fs;break}
   }
   if(!codeSize){
     const mid=Math.ceil(code.length/2);let cut=code.lastIndexOf('-',mid);
     if(cut<3||cut>code.length-4)cut=mid;
     codeLines=[code.slice(0,cut+(code[cut]==='-'?1:0)),code.slice(cut+(code[cut]==='-'?1:0))].filter(Boolean);
-    codeSize=34;
-    for(let fs=64;fs>=28;fs-=2){
+    codeSize=40;
+    for(let fs=78;fs>=36;fs-=2){
       ctx.font='900 '+fs+'px Arial, Helvetica, sans-serif';
-      if(codeLines.every(l=>ctx.measureText(l).width<=tw)){codeSize=fs;break}
+      if(codeLines.every(l=>ctx.measureText(l).width<=codeW)){codeSize=fs;break}
       codeSize=fs;
     }
   }
-  ctx.font='900 '+codeSize+'px Arial, Helvetica, sans-serif';
-  const codeH=codeLines.length*codeSize*1.12;
-  let cy=845-codeH+codeSize;
-  for(const line of codeLines){ctx.fillText(line,tx,cy);cy+=codeSize*1.12}
+  ctx.font='900 '+codeSize+'px Arial, Helvetica, sans-serif';ctx.textAlign='center';
+  const codeBlockH=codeLines.length*codeSize*1.08;
+  let cy=sepY+14+Math.max(0,(H-32-(sepY+14)-codeBlockH)/2)+codeSize*0.92;
+  for(const line of codeLines){ctx.fillText(line,W/2,cy);cy+=codeSize*1.08}
+  ctx.textAlign='left';
   return c;
 }
 const eqCanvasBlob=c=>new Promise((res,rej)=>{if(c.toBlob)c.toBlob(b=>b?res(b):rej(new Error('PNG konnte nicht erzeugt werden')),'image/png');else rej(new Error('PNG wird von diesem Browser nicht unterstützt'))});
@@ -872,7 +881,7 @@ async function eqDownloadAll(){
   if(!items.length){toast('Keine Geräte vorhanden – nichts herunterzuladen');return}
   eqZipBusy=true;eqZipAbort=false;
   sheet(`<h3>⬇️ QR-Etiketten 40×30 mm</h3>
-  <div class='hint'>PNG je Etikett für den T50M Pro, alle zusammen in einer ZIP-Datei. QR links, Name und Code groß rechts.</div>
+  <div class='hint'>PNG je Etikett für den T50M Pro, alle zusammen in einer ZIP-Datei. QR links, Name groß rechts, Code groß unten.</div>
   <div class='eqprog'><i id='eqZipBar'></i></div>
   <div class='hint' id='eqZipStatus'>0 von ${items.length} Etiketten erzeugt …</div>
   <button class='btn' style='width:100%;justify-content:center' data-a='eqZipCancel'>Abbrechen</button>`);
