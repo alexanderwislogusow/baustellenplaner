@@ -117,6 +117,13 @@ service cloud.firestore {
         allow delete: if ownEdit();
       }
 
+      // Aufmaß aus Daniels Laser-App: Maße, Zuordnung und Pins in einem Dokument.
+      match /aufmass/{id} {
+        allow read: if signedIn() && seesProject(pid);
+        allow create, update: if signedIn() && seesProject(pid) && can('berichte');
+        allow delete: if isAdmin();
+      }
+
       match /rundgangShare/{id} {
         allow read: if signedIn() && seesProject(pid);
         allow create, update: if ownCreate(pid);
