@@ -203,6 +203,54 @@ object Store {
         prefs(context).edit().putString("lastExit", o.toString()).apply()
     }
 
+    // ---- Werkstatt-Zuordnung (Laden/Abladen zählt zur Baustelle) ----
+    // pendingWerkstatt: bestätigter Werkstatt-Aufenthalt, der noch keiner
+    // Baustelle zugeordnet ist. Er geht an die nächste Baustelle desselben
+    // Tages (Laden), sonst an die vorherige (Abladen).
+    // lastBaustelle: zuletzt abgeschlossene Baustelle als Ablade-Ziel.
+
+    fun pendingWerkstatt(context: Context): JSONObject? {
+        val raw = prefs(context).getString("pendingWerkstatt", null) ?: return null
+        return try { JSONObject(raw) } catch (e: Exception) { null }
+    }
+
+    fun savePendingWerkstatt(context: Context, value: JSONObject) {
+        prefs(context).edit().putString("pendingWerkstatt", value.toString()).apply()
+    }
+
+    fun clearPendingWerkstatt(context: Context) {
+        prefs(context).edit().remove("pendingWerkstatt").apply()
+    }
+
+    fun pendingWerkstattRaw(context: Context): String? =
+        prefs(context).getString("pendingWerkstatt", null)
+
+    fun restorePendingWerkstattRaw(context: Context, raw: String?) {
+        val editor = prefs(context).edit()
+        if (raw == null) editor.remove("pendingWerkstatt")
+        else editor.putString("pendingWerkstatt", raw)
+        editor.apply()
+    }
+
+    fun lastBaustelle(context: Context): JSONObject? {
+        val raw = prefs(context).getString("lastBaustelle", null) ?: return null
+        return try { JSONObject(raw) } catch (e: Exception) { null }
+    }
+
+    fun saveLastBaustelle(context: Context, value: JSONObject) {
+        prefs(context).edit().putString("lastBaustelle", value.toString()).apply()
+    }
+
+    fun lastBaustelleRaw(context: Context): String? =
+        prefs(context).getString("lastBaustelle", null)
+
+    fun restoreLastBaustelleRaw(context: Context, raw: String?) {
+        val editor = prefs(context).edit()
+        if (raw == null) editor.remove("lastBaustelle")
+        else editor.putString("lastBaustelle", raw)
+        editor.apply()
+    }
+
     // ---- Offline-Queue für Zeitvorschläge ----
 
     @Synchronized

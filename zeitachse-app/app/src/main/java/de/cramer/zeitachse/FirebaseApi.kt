@@ -289,7 +289,11 @@ object FirebaseApi {
         int("pause")
         str("fahrtVon"); str("fahrtBis")
         int("fahrtMin")
-        str("fahrtVonOrt"); str("status"); str("quelle")
+        str("fahrtVonOrt")
+        str("werkstattVon"); str("werkstattBis")
+        int("werkstattMin")
+        str("werkstattZuordnung")
+        str("status"); str("quelle")
         int("createdAt")
         str("originalFrom"); str("originalTo")
 

@@ -70,10 +70,23 @@ aber ein Force-Stop beendet alles bis zum nächsten Öffnen).
   entsteht der Zeitvorschlag (Alarm-Prüfung nach 10 Minuten, final nach
   15 Minuten; falls der Alarm nicht pünktlich kommt, finalisieren
   App-Start/Neustart/nächstes Ereignis nach).
-- Nur **Baustellen** erzeugen einen Zeitvorschlag
+- **Baustellen** erzeugen einen Zeitvorschlag
   (`from` = Ankunft, `to` = Abfahrt, `pause` = 0 – Pause wird
-  manuell im Baustellenplaner eingetragen). Werkstatt/Zuhause
-  merken sich nur ihre Abfahrt.
+  manuell im Baustellenplaner eingetragen). Zuhause merkt sich nur
+  seine Abfahrt.
+- **Werkstatt zählt zur Baustelle** (ab 1.9, Laden/Abladen): Ein
+  bestätigter Werkstatt-Aufenthalt (mind. 5 Minuten) wird als eigener
+  Vorschlag dem Projekt zugeordnet – vor der ersten und zwischen zwei
+  Baustellen der **nächsten** Baustelle desselben Tages (Laden für
+  diese Baustelle, Zuordnung sobald die Baustelle bestätigt ist),
+  nach der letzten Baustelle der **vorherigen** (Abladen, Zuordnung
+  spätestens bei Arbeitszeit-Ende oder 4 Stunden nach
+  Werkstatt-Abfahrt). Eigener Vorschlag statt verlängerter
+  Baustellen-Zeit, damit die Fahrt dazwischen nicht als Arbeitszeit
+  mitzählt. Werkstatt ganz ohne Baustelle davor/danach am selben Tag
+  erzeugt keinen Vorschlag. Felder: `typ=werkstatt`,
+  `werkstattVon/Bis/Min`, `werkstattZuordnung`
+  (`naechste-baustelle`/`vorherige-baustelle`), Projekt der Baustelle.
 - **Fahrtzeit**: Zeit zwischen letztem EXIT (Werkstatt/Zuhause/letzte
   Baustelle) und Ankunft an dieser Baustelle – nur wenn anderer Ort und
   unter 3 Stunden (`fahrtVon`, `fahrtBis`, `fahrtMin`, `fahrtVonOrt`).
