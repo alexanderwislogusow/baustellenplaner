@@ -135,7 +135,7 @@ function zaVorNorm(v){const fm=+zaPick(v,['fahrtMin','fahrtMinuten','fahrtDauer'
  return {date:zaDate(zaPick(v,['date','datum','tag','start','von'])),
   from:zaTime(zaPick(v,['from','von','start','beginn','ankunft'])),
   to:zaTime(zaPick(v,['to','bis','ende','abfahrt'])),
-  pause:zaPick(v,['pause','pauseMin'])===''?30:(+zaPick(v,['pause','pauseMin'])||0),
+  pause:zaPick(v,['pause','pauseMin'])===''?0:(+zaPick(v,['pause','pauseMin'])||0),
   fahrtMin:isNaN(fm)?0:fm,
   fahrtVon:zaTime(zaPick(v,['fahrtVon','fahrtStart','losgefahren'])),
   fahrtBis:zaTime(zaPick(v,['fahrtBis','fahrtEnde','angekommen'])),
@@ -155,7 +155,7 @@ function zaHtml(){if(role()!=='admin')return'';
  const f=ZA.form;
  if(f.proj!==S.proj){f.proj=S.proj;f.lat='';f.lng='';f.name=f.typ==='baustelle'?pn(S.proj):ZA_TYP[f.typ]}
  let h=`<div class='sec'><span>Zeitachse (Test, nur für dich)</span></div><div class='card'>`;
- h+=`<div class='mut'>Die Begleit-App erkennt, wann du an einer Baustelle ankommst und wieder gehst, und legt hier Vorschläge ab. Übernehmen musst du sie selbst – nichts wird automatisch eingetragen.</div>`;
+ h+=`<div class='mut'>Die Begleit-App erkennt, wann du an einer Baustelle ankommst und wieder gehst, und legt hier Vorschläge ab. Übernehmen musst du sie selbst – nichts wird automatisch eingetragen. Die Pause steht im Vorschlag auf 0 und wird von dir manuell eingetragen.</div>`;
  h+=`<div class='mut' style='margin-top:8px'><b>Einrichten:</b> Begleit-App installieren, dort mit gleicher E-Mail und Passwort anmelden, Standort „Immer zulassen“ erlauben – fertig. Baustellen legt die Begleit-App automatisch aus der Adresse im Projektnamen an (z. B. „Hooverstraße 17“) – „Ich bin hier“ brauchst du nur noch zur Korrektur oder für Werkstatt/Zuhause.</div>`;
  if(ZA.err)h+=`<div class='mut' style='margin-top:10px'><b>${esc(ZA.err)}</b></div>`;
  h+=`<div class='sec' style='margin-top:18px'><span>Ort setzen</span></div>`;
@@ -175,7 +175,7 @@ function zaHtml(){if(role()!=='admin')return'';
   const titel=n.ort||n.projectName||(n.projectId?pn(n.projectId):'')||ZA_TYP[n.typ]||'Vorschlag';
   const fahrt=(n.fahrtVon||n.fahrtBis)?`Fahrt ${esc(n.fahrtVon||'?')}–${esc(n.fahrtBis||'?')} Uhr${n.fahrtMin?' · '+esc(n.fahrtMin)+' Min':''}`:(n.fahrtMin?'Fahrt '+esc(n.fahrtMin)+' Min':'');
   const inp=(k,label,type,d,extra)=>`<div><label>${label}</label><input type='${type}' data-za-id='${esc(v.id)}' data-za-f='${k}' value='${esc(val(k,d))}' ${extra||''}></div>`;
-  return `<div class='card'><b>${esc(titel)}</b>${n.projectName&&n.ort?`<div class='mut'>Projekt: ${esc(n.projectName)}</div>`:''}${fahrt?`<div class='mut'>${fahrt}</div>`:''}<div class='g2'>${inp('date','Datum','date',n.date)}${inp('pause','Pause (Min)','number',n.pause,"min='0' step='5' inputmode='numeric'")}${inp('from','Von','time',n.from)}${inp('to','Bis','time',n.to)}</div>`
+  return `<div class='card'><b>${esc(titel)}</b>${n.projectName&&n.ort?`<div class='mut'>Projekt: ${esc(n.projectName)}</div>`:''}${fahrt?`<div class='mut'>${fahrt}</div>`:''}<div class='g2'>${inp('date','Datum','date',n.date)}${inp('pause','Pause (Min, manuell)','number',n.pause,"min='0' step='5' inputmode='numeric'")}${inp('from','Von','time',n.from)}${inp('to','Bis','time',n.to)}</div>`
    +(n.projectId?`<div class='rw' style='margin-top:12px'><button class='btn p big' data-a='zaAccept' data-id='${esc(v.id)}'>${ic('check')} Übernehmen</button><button class='btn big' data-a='zaReject' data-id='${esc(v.id)}'>Verwerfen</button></div>`
     :`<div class='mut' style='margin-top:10px'>Ohne Projekt (z. B. Werkstatt/Zuhause) kann der Vorschlag nicht als Arbeitszeit übernommen werden.</div><button class='btn' style='width:100%;margin-top:10px;padding:14px' data-a='zaReject' data-id='${esc(v.id)}'>Verwerfen</button>`)
    +`</div>`}).join('');

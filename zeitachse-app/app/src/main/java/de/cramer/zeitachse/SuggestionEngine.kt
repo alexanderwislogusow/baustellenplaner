@@ -243,7 +243,7 @@ object SuggestionEngine {
             .put("date", date)
             .put("from", from)
             .put("to", to)
-            .put("pause", 30)
+            .put("pause", 0) // Pause manuell im Baustellenplaner eintragen
             .put("fahrtVon", fahrtVon)
             .put("fahrtBis", fahrtBis)
             .put("fahrtMin", fahrtMin)

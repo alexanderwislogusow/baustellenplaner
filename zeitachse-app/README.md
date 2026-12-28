@@ -71,7 +71,8 @@ aber ein Force-Stop beendet alles bis zum nächsten Öffnen).
   15 Minuten; falls der Alarm nicht pünktlich kommt, finalisieren
   App-Start/Neustart/nächstes Ereignis nach).
 - Nur **Baustellen** erzeugen einen Zeitvorschlag
-  (`from` = Ankunft, `to` = Abfahrt, `pause` = 30). Werkstatt/Zuhause
+  (`from` = Ankunft, `to` = Abfahrt, `pause` = 0 – Pause wird
+  manuell im Baustellenplaner eingetragen). Werkstatt/Zuhause
   merken sich nur ihre Abfahrt.
 - **Fahrtzeit**: Zeit zwischen letztem EXIT (Werkstatt/Zuhause/letzte
   Baustelle) und Ankunft an dieser Baustelle – nur wenn anderer Ort und
