@@ -407,19 +407,24 @@ object SuggestionEngine {
 
     /**
      * Wartende Werkstatt abschließen: der vorherigen Baustelle zuordnen
-     * (Abladen). Ohne vorherige Baustelle desselben Tages verfällt sie,
-     * statt ohne Projekt als Vorschlag zu landen.
+     * (Abladen). Ohne Baustelle davor/danach (z. B. nur kurz in der
+     * Werkstatt gewesen) kommt sie als Vorschlag ohne Projekt – im
+     * Baustellenplaner per „Zusammenführen“ einer Baustelle zuordnen
+     * oder verwerfen. Früher verfiel sie still, das wirkte wie ein Fehler.
      */
     private fun flushPendingWerkstatt(context: Context) {
         val pending = Store.pendingWerkstatt(context) ?: return
         Store.clearPendingWerkstatt(context)
         val prevProjectId = pending.optString("prevProjectId")
         if (prevProjectId.isEmpty()) {
-            Store.setLastEvent(
-                context,
-                "Werkstatt ${timeOf(pending.optLong("enterAt", 0L))}–" +
-                    "${timeOf(pending.optLong("exitAt", 0L))} Uhr ohne Baustelle " +
-                    "davor/danach – kein Vorschlag."
+            enqueueWerkstattVorschlag(
+                context, pending,
+                projectId = "",
+                projectName = "",
+                zuordnung = "ohne-baustelle",
+                fahrtVonAt = 0L,
+                fahrtBisAt = 0L,
+                fahrtVonOrt = ""
             )
             return
         }
@@ -447,7 +452,7 @@ object SuggestionEngine {
     ) {
         val enterAt = pending.optLong("enterAt", 0L)
         val exitAt = pending.optLong("exitAt", 0L)
-        if (enterAt == 0L || exitAt <= enterAt || projectId.isEmpty()) return
+        if (enterAt == 0L || exitAt <= enterAt) return
         val date = dateOf(enterAt)
         val from = timeOf(enterAt)
         val to = timeOf(exitAt)
@@ -455,7 +460,8 @@ object SuggestionEngine {
         val fahrtDauer = fahrtBisAt - fahrtVonAt
         val hatFahrt = fahrtVonAt > 0L && fahrtDauer in 1 until MAX_FAHRT_MS
         val docId = sanitize(
-            "${Store.uid(context)}_${projectId}_${date}_${from.replace(":", "")}_werkstatt"
+            "${Store.uid(context)}_${projectId.ifEmpty { "werkstatt" }}_${date}_" +
+                "${from.replace(":", "")}_werkstatt"
         )
         val vorschlag = JSONObject()
             .put("docId", docId)
@@ -483,15 +489,22 @@ object SuggestionEngine {
             .put("originalTo", to)
         Store.enqueue(context, vorschlag)
         val ziel = projectName.ifEmpty { "Baustelle" }
-        val art = if (zuordnung == "naechste-baustelle") "Laden für" else "Abladen von"
+        val art = when (zuordnung) {
+            "naechste-baustelle" -> "Laden für"
+            "ohne-baustelle" -> "noch keiner Baustelle zugeordnet –"
+            else -> "Abladen von"
+        }
+        val zielText = if (zuordnung == "ohne-baustelle") {
+            "im Baustellenplaner per „Zusammenführen“ zuordnen"
+        } else "$art $ziel"
         Store.setLastEvent(
             context,
-            "Werkstatt-Vorschlag erstellt: $from–$to Uhr ($werkstattMin Min., $art $ziel)"
+            "Werkstatt-Vorschlag erstellt: $from–$to Uhr ($werkstattMin Min., $zielText)"
         )
         Notify.show(
             context,
             "Neuer Werkstatt-Vorschlag",
-            "$from–$to Uhr, $art $ziel – im Baustellenplaner prüfen."
+            "$from–$to Uhr, $zielText – im Baustellenplaner prüfen."
         )
         flushQueue(context)
     }
