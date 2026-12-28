@@ -49,7 +49,7 @@ details summary{font-weight:700;cursor:pointer;color:var(--pri)}
 <script type='module'>
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,onSnapshot,getDoc,setDoc,updateDoc,deleteDoc,writeBatch,query,where} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,onSnapshot,getDoc,getDocs,setDoc,updateDoc,deleteDoc,writeBatch,query,where} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 const firebaseConfig={apiKey:'AIzaSyAOM2mMPa3gqVrpJaRMBz0WU0BqsWARF4s',authDomain:'baustellen-5f0ff.firebaseapp.com',projectId:'baustellen-5f0ff',storageBucket:'baustellen-5f0ff.firebasestorage.app',messagingSenderId:'990117606779',appId:'1:990117606779:web:cd4ac7b4162e246d26b9de'};
 const app=initializeApp(firebaseConfig);const auth=getAuth(app);const db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
 const $=id=>document.getElementById(id);
@@ -79,9 +79,9 @@ const logV=(pid,k,room,t)=>{if(!me||!pid)return;setDoc(doc(collection(db,'projec
 function applyTheme(){const v=lg('theme')||'auto';const dark=v==='dark'||(v==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);const r=document.documentElement;r.setAttribute('data-theme',dark?'dark':'light');const hex=lg('accent')||'#c61a1a';const hn=parseInt(hex.replace('#',''),16)||0;r.style.setProperty('--pri',dark?'rgb('+[(hn>>16)&255,(hn>>8)&255,hn&255].map(v=>Math.round(v*.55+255*.45)).join(',')+')':hex);r.style.setProperty('--acc',hex);const n=parseInt(hex.replace('#',''),16)||0;r.style.setProperty('--pri2','rgba('+((n>>16)&255)+','+((n>>8)&255)+','+(n&255)+','+(dark?.22:.12)+')');const m=document.querySelector('meta[name=theme-color]');if(m)m.content=dark?'#1d1d1d':'#ffffff'}
 
 let me=null,authReady=false,myUser=null,settings={},projects=[],rowsZ=[],rowsB=[],rowsF=[],rowsR=[],projMode=null,allDenied=null,deniedRole=null,msg='',subKey='',zaKey='';
-const ZA={orte:[],vor:[],err:'',edits:{},mergeSel:{},form:{name:'',typ:'baustelle',radius:'150',lat:'',lng:'',proj:''}};
+const ZA={orte:[],vor:[],err:'',edits:{},mergeSel:{},form:{name:'',typ:'baustelle',radius:'150',lat:'',lng:'',proj:''}}; const PT={eins:[],loaded:false,err:''};
 const unsub={};
-const S={tab:['bericht','fotos','archiv'].includes((location.hash||'').replace('#',''))?location.hash.replace('#',''):'zeit',form:null,edit:null,modal:null,lbId:null,filter:'Alle',pick:null,pickCat:null,proj:lg('berichtProj')||''};
+const S={tab:['bericht','fotos','archiv'].includes((location.hash||'').replace('#',''))?location.hash.replace('#',''):'zeit',form:null,edit:null,modal:null,lbId:null,filter:'Alle',pick:null,pickCat:null,proj:lg('berichtProj')||'',ptDate:''};
 const role=()=>myUser?(myUser.role||'neu'):null;
 const enforce=()=>settings.enforce===true;
 const DEFC={mitarbeiter:{berichte:true,berichtealle:true,alleprojekte:true},azubi:{berichte:true,alleprojekte:true},sub:{berichte:true},neu:{}};
@@ -104,7 +104,7 @@ function subData(){const pid=S.proj;const key=pid+'|'+(viewAll()?'a':'m')+'|'+my
  const mk=(name,set)=>{const base=collection(db,'projects',pid,name);const q=all?base:query(base,where('uid','==',me.uid));return onSnapshot(q,s=>{set(s.docs.map(d=>Object.assign({id:d.id},d.data())));refresh()},e=>{if(all&&e.code==='permission-denied'){deniedRole=role();subKey='';subData();return}console.error(e);msg='Zugriff verweigert ('+name+'). Bitte beim Admin melden.';refresh()})};
  unsub.z=mk('zeiten',r=>{rowsZ=r});unsub.b=mk('berichte',r=>{rowsB=r});unsub.f=mk('fotos',r=>{rowsF=r});
  unsub.r=onSnapshot(collection(db,'projects',pid,'rooms'),s=>{rowsR=s.docs.map(d=>d.data()).sort((a,b)=>(a.order||0)-(b.order||0)).map(x=>x.name);refresh()},()=>{})}
-function afterRole(){zaSub();const w=wantMode();if(me&&w!==projMode)startProjects(w);subData();refresh()}
+function afterRole(){zaSub();ptSub();const w=wantMode();if(me&&w!==projMode)startProjects(w);subData();refresh()}
 function refresh(){if(S.form||S.modal)return;render()}
 
 function loadImg(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file);const i=new Image();i.onload=()=>{URL.revokeObjectURL(u);res(i)};i.onerror=()=>rej(new Error('Bild nicht lesbar'));i.src=u})}
@@ -150,6 +150,44 @@ function zaSub(){const key=me&&role()==='admin'?me.uid:'';if(key===zaKey)return;
   s=>{ZA.orte=s.docs.map(d=>Object.assign({id:d.id},d.data()));refresh()},err);
  unsub.zaV=onSnapshot(query(collection(db,'zeitachseVorschlaege'),where('uid','==',me.uid),where('status','==','vorschlag')),
   s=>{ZA.vor=s.docs.map(d=>Object.assign({id:d.id},d.data())).sort((a,b)=>String(zaVorNorm(b).date).localeCompare(String(zaVorNorm(a).date)));refresh()},err)}
+
+function ptSub(){if(unsub.pt||!me)return;unsub.pt=onSnapshot(doc(db,'settings','plantafel'),snap=>{const d=snap.exists()?snap.data():{};PT.eins=Array.isArray(d.einsaetze)?d.einsaetze:[];PT.loaded=true;PT.err='';refresh()},e=>{console.error(e);PT.loaded=true;PT.err='Plantafel konnte nicht geladen werden.';refresh()})}
+const PT_TYP={baustelle:'Baustelle',werkstatt:'Werkstatt',urlaub:'Urlaub',krank:'Krank'};
+const ptDate=()=>S.ptDate||todayS();
+const ptDayEins=()=>PT.eins.filter(e=>e.uid===myUid()&&e.date===ptDate()).sort((a,b)=>String(a.von||'').localeCompare(String(b.von||'')));
+const ptOverlap=(e,z)=>z&&z.uid===myUid()&&z.date===e.date&&tmin(z.from)<tmin(e.bis)&&tmin(e.von)<tmin(z.to);
+const ptKnownZeit=e=>e.zeitId?{id:e.zeitId,pid:e.zeitPid||e.projectId||S.proj}:((!e.projectId||e.projectId===S.proj)?rowsZ.find(z=>ptOverlap(e,z))||null:null);
+function ptHtml(){
+ const d=ptDate(),list=ptDayEins(),take=list.filter(e=>['baustelle','werkstatt'].includes(e.typ||'baustelle'));
+ let h=`<div class='sec'><span>Von Plantafel übernehmen</span></div><div class='card'><div class='g2'><div><label>Tag</label><input type='date' id='ptDate' value='${d}'></div><div><label>&nbsp;</label><button class='btn' style='width:100%;padding:13px' data-a='ptToday'>Heute</button></div></div>`;
+ if(!PT.loaded)h+=`<div class='mut' style='margin-top:10px'>Plantafel wird geladen …</div>`;
+ else if(PT.err)h+=`<div class='mut' style='margin-top:10px'>${esc(PT.err)}</div>`;
+ else if(!list.length)h+=`<div class='mut' style='margin-top:10px'>Kein Einsatz von dir an diesem Tag in der Plantafel.</div>`;
+ else h+=list.map(e=>{const typ=e.typ||'baustelle',known=ptKnownZeit(e),can=take.includes(e);
+   const titel=typ==='werkstatt'?'Werkstatt':(e.pname||pn(e.projectId));
+   return `<div class='er' style='margin-top:10px'><div style='flex:1;min-width:0'><b>${esc(e.von||'?')}–${esc(e.bis||'?')} Uhr · ${esc(titel)}</b><div class='mut'>${esc(PT_TYP[typ]||typ)}${e.status?' · '+esc(({geplant:'Geplant',bestaetigt:'Bestätigt',fertig:'Fertig & prüfen'})[e.status]||e.status):''}${e.note?' · '+esc(e.note):''}</div>${known?`<div class='mut'>Schon als Zeit übernommen – kein doppelter Eintrag.</div>`:''}</div>${can?`<button class='btn ${known?'':'p'}' data-a='ptTake' data-id='${esc(e.id)}'>${known?'Pause / Notiz bearbeiten':'Übernehmen'}</button>`:`<span class='mut'>keine Arbeitszeit</span>`}</div>`}).join('')
+  +(take.filter(e=>!ptKnownZeit(e)).length>1?`<button class='btn p' style='width:100%;margin-top:12px;padding:14px' data-a='ptTakeAll'>Alle Einsätze vom Tag übernehmen</button>`:'')
+  +`<div class='mut' style='margin-top:10px'>Stimmt die Plantafel für den Tag, übernimmst du den Einsatz hier als Zeit. Pause (30 Min. bei über 6 Std., sonst 0) und Notiz kannst du danach direkt nachbearbeiten.</div>`;
+ return h+`</div>`}
+async function ptTakeOne(e){
+ const typ=e.typ||'baustelle',pid=e.projectId||S.proj;
+ if(e.zeitId)return{zeitId:e.zeitId,pid:e.zeitPid||pid,created:false};
+ if(!pid)throw new Error('Kein Projekt für diesen Einsatz');
+ const snap=await getDocs(query(collection(db,'projects',pid,'zeiten'),where('uid','==',me.uid),where('date','==',e.date)));
+ const dup=snap.docs.map(x=>Object.assign({id:x.id},x.data())).find(z=>ptOverlap(e,z));
+ let zeitId,created=false;
+ if(dup)zeitId=dup.id;
+ else{const r=doc(collection(db,'projects',pid,'zeiten'));zeitId=r.id;created=true;
+  const pause=(tmin(e.bis)-tmin(e.von))>360?30:0;
+  const note=[typ==='werkstatt'?'Werkstatt':'',e.note||''].filter(Boolean).join(' · ');
+  await setDoc(r,{uid:me.uid,name:myName(),date:e.date,from:e.von,to:e.bis,pause,note,createdAt:Date.now(),quelle:'plantafel',plantafelId:e.id,typ})}
+ try{const ref=doc(db,'settings','plantafel'),ps=await getDoc(ref);
+  if(ps.exists()&&Array.isArray(ps.data().einsaetze)){const eins=ps.data().einsaetze.map(x=>x.id===e.id?{...x,zeitId,zeitPid:pid}:x);
+   await setDoc(ref,{einsaetze:eins,updatedAt:Date.now()},{merge:true});
+   PT.eins=PT.eins.map(x=>x.id===e.id?{...x,zeitId,zeitPid:pid}:x)}}
+ catch(err){console.warn('Plantafel-Verknuepfung nur Admin',err)}
+ return{zeitId,pid,created}}
+
 function zaHtml(){if(role()!=='admin')return'';
  const f=ZA.form;
  if(f.proj!==S.proj){f.proj=S.proj;f.lat='';f.lng='';f.name=f.typ==='baustelle'?pn(S.proj):ZA_TYP[f.typ]}
@@ -202,6 +240,7 @@ function zeitHtml(){
  let h='';
  const all=zRows();const ws=weekStart();const wk=all.filter(e=>e.date>=ws).reduce((a,e)=>a+entMin(e),0);const tot=all.reduce((a,e)=>a+entMin(e),0);
  h+=`<div class='sums'><div><b>${hm(wk)}</b><span>Diese Woche (Std.)</span></div><div><b>${hm(tot)}</b><span>Gesamt Projekt (Std.)</span></div></div>`;
+ h+=ptHtml();
  h+=`<div class='sec'><span>${ed?'Eintrag ändern':'Zeit nachtragen'}</span>${ed?`<button class='lnk' data-a='cancelEdit'>Abbrechen</button>`:''}</div><div class='card'><div class='g2'><div><label>Datum</label><input type='date' id='mDate' value='${ed?ed.date:todayS()}'></div><div><label>Pause</label><select id='mPause'>${[0,15,30,45,60].map(o=>`<option value='${o}' ${(ed?+ed.pause:30)===o?'selected':''}>${o} min</option>`).join('')}</select></div><div><label>Von</label><input type='time' id='mFrom' value='${ed?ed.from:'07:00'}'></div><div><label>Bis</label><input type='time' id='mTo' value='${ed?ed.to:'16:00'}'></div></div><label>Tätigkeit (optional)</label><input id='mNote' value='${ed?esc(ed.note):''}' placeholder='z. B. Spachteln EG'><div class='mut' style='margin-top:8px'>Beim Speichern wird dein Einsatz in der Plantafel an diese Zeit und Baustelle angepasst – kein doppelter Eintrag.</div><button class='btn p' style='width:100%;margin-top:12px;padding:14px' data-a='saveEntry'>${ic('check')} ${ed?'Änderung speichern':'Eintrag speichern'}</button></div>`;
  h+=`<div class='sec'><span>Zeiten</span><button class='lnk' data-a='printZeit'>Stundenzettel (PDF)</button></div>`;
  if(!all.length)h+=`<div class='empty'><span class='eico'>${ic('clock',30)}</span><b>Noch keine Zeiten</b>Trage deine Zeit oben nach oder übernimm unten einen Vorschlag aus der Zeitachse.</div>`;
@@ -270,7 +309,7 @@ const zaField=e=>{const t=e.target;if(!t.dataset)return;
  if(t.dataset.zaId&&t.dataset.zaF){(ZA.edits[t.dataset.zaId]=ZA.edits[t.dataset.zaId]||{})[t.dataset.zaF]=t.value}
  if(t.dataset.zaMergeId){ZA.mergeSel[t.dataset.zaMergeId]=t.value}};
 document.addEventListener('input',zaField);document.addEventListener('change',zaField);
-document.addEventListener('change',e=>{const t=e.target;if(t.id==='projSel'){S.proj=t.value;ls('berichtProj',S.proj);S.edit=null;subData();render()}if(t.id==='roomSel'){L.room=t.value}});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='projSel'){S.proj=t.value;ls('berichtProj',S.proj);S.edit=null;subData();render()}if(t.id==='roomSel'){L.room=t.value}if(t.id==='ptDate'&&t.value){S.ptDate=t.value;render()}});
 
 function pickPhoto(cb,cat,gal){S.pick=cb||null;S.pickCat=cat||null;$(gal?'fGal':'fCam').click()}
 ['fCam','fGal'].forEach(id=>$(id).addEventListener('change',async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;const cb=S.pick,cat=S.pickCat;S.pick=null;S.pickCat=null;toast('Foto wird gespeichert …');
@@ -323,9 +362,23 @@ const ACT={goHome:()=>{location.href='index.html'},goto(a){location.href='index.
  else{const r=doc(collection(db,'projects',pid,'zeiten'));zeitId=r.id;await setDoc(r,Object.assign({uid:me.uid,name:myName(),createdAt:Date.now()},o))}}
  catch(e){fail(e);return}
  S.edit=null;render();
- try{await ptSyncZeit([{zeitId,pid,date,from,to,typ:'baustelle',uid:(old&&old.uid)||me.uid,name:(old&&old.name)||myName()}]);toast('Eintrag gespeichert – Plantafel angepasst')}
+ try{await ptSyncZeit([{zeitId,pid,date,from,to,typ:(PT.eins.find(x=>x.zeitId===zeitId)||{}).typ||(old&&old.typ)||'baustelle',uid:(old&&old.uid)||me.uid,name:(old&&old.name)||myName()}]);toast('Eintrag gespeichert – Plantafel angepasst')}
  catch(e){console.error(e);toast('Eintrag gespeichert – Plantafel konnte nicht angepasst werden (nur Admin)')}},
- editEntry(a){S.edit=a.dataset.id;render();window.scrollTo(0,300)},
+ ptToday(){S.ptDate=todayS();render()},
+  async ptTake(a){const e=PT.eins.find(x=>x.id===a.dataset.id);if(!e)return;
+   try{const r=await ptTakeOne(e);
+    if(r.pid&&r.pid!==S.proj){S.proj=r.pid;ls('berichtProj',S.proj);subData()}
+    S.edit=r.zeitId;render();window.scrollTo(0,300);
+    toast(r.created?'Von Plantafel übernommen – Pause und Notiz kannst du jetzt nachbearbeiten':'Schon übernommen – kein doppelter Eintrag, Pause und Notiz hier bearbeiten')}
+   catch(err){fail(err)}},
+  async ptTakeAll(){const list=ptDayEins().filter(e=>['baustelle','werkstatt'].includes(e.typ||'baustelle'));
+   if(!list.length)return;let created=0,known=0,first=null;
+   try{for(const e of list){const r=await ptTakeOne(e);if(r.created)created++;else known++;if(!first)first=r}
+    if(first&&first.pid&&first.pid!==S.proj){S.proj=first.pid;ls('berichtProj',S.proj);subData()}
+    if(first)S.edit=first.zeitId;render();window.scrollTo(0,300);
+    toast(created+' Einsatz/Einsätze von der Plantafel übernommen'+(known?', '+known+' war(en) schon da – nichts doppelt':'')+' – Pause und Notiz kannst du nachbearbeiten')}
+   catch(err){fail(err)}},
+  editEntry(a){S.edit=a.dataset.id;render();window.scrollTo(0,300)},
  cancelEdit(){S.edit=null;render()},
  async delEntry(a){if(!confirm('Eintrag löschen?'))return;const id=a.dataset.id;
   try{await deleteDoc(doc(db,'projects',S.proj,'zeiten',id))}catch(e){fail(e);return}
@@ -482,7 +535,7 @@ async function printZeit(){const m=todayS().slice(0,7);const es=rowsZ.filter(e=>
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme);
 applyTheme();render();
 onAuthStateChanged(auth,user=>{if(window.__bspBoot)window.__bspBoot.ready();authReady=true;me=user;
- if(!user){Object.keys(unsub).forEach(k=>{if(unsub[k]){unsub[k]();unsub[k]=null}});projects=[];subKey='';projMode=null;zaKey='';ZA.orte=[];ZA.vor=[];ZA.edits={};ZA.err='';render();return}
+ if(!user){Object.keys(unsub).forEach(k=>{if(unsub[k]){unsub[k]();unsub[k]=null}});projects=[];subKey='';projMode=null;zaKey='';ZA.orte=[];ZA.vor=[];ZA.edits={};ZA.err='';PT.eins=[];PT.loaded=false;PT.err='';render();return}
  try{const dr=JSON.parse(lg('bDraft_'+user.uid));if(dr&&dr.d){S.form=dr;S.tab='bericht'}}catch(e){}
  unsub.u=onSnapshot(doc(db,'users',user.uid),s=>{myUser=s.exists()?s.data():null;afterRole()},e=>console.error(e));
  unsub.s=onSnapshot(doc(db,'settings','roles'),s=>{settings=s.exists()?s.data():{};afterRole()},e=>console.error(e));
