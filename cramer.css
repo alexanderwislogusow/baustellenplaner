@@ -298,3 +298,7 @@ html[data-theme='dark'] .fchip.on{background:#14532d;color:#d1fae5;border-color:
 .big2 span span{color:var(--muted);font-size:.9rem;line-height:1.4}
 @media(min-width:1000px){.big2{max-width:860px}}
 @media(max-width:600px){.projTabs{gap:6px}.projTabs button{flex:1 1 auto;padding:10px 8px;font-size:.92rem}}
+
+/* Projekt-Navigation nur einmal: Handy/Tablet unten in der Leiste, deshalb oben keine doppelten Tabs.
+   Am Computer ist die untere Leiste ausgeblendet, dort bleiben die Tabs oben als einzige Projekt-Navigation. */
+@media(max-width:999px){.projTabs{display:none!important}}
