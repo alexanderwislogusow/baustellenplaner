@@ -178,3 +178,74 @@ body.ber .top .icb[href]{display:none}
 .rgrid{grid-template-columns:280px minmax(0,1fr) 280px}.rside{grid-column:auto}
 }
 @media print{.side,#band,.regen,.kpis,.dfeed,.ptabs,.handy,.phead .chip,.desk{display:none!important}#main{margin:0!important;padding:0!important}}
+
+/* Plantafel: schöne Ansicht für Tablet & Computer (Handy bleibt kompakt) */
+@media(min-width:601px) and (max-width:999px){
+  #main{max-width:1020px;padding:0 22px 116px}
+  .nav div{max-width:840px}
+  #sheet{max-width:760px}
+  .ptbar .ptkw{font-size:1.08rem}
+  .ptwrap{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"main main" "pool detail";gap:16px}
+  .ptgrid{grid-template-columns:144px repeat(7,minmax(96px,1fr));min-width:816px}
+  .ptgrid.day{grid-template-columns:144px minmax(640px,1fr);min-width:784px}
+  .ptwho{padding:10px}.ptwho .avatar{width:32px;height:32px}
+  .ptwho .ptnm{max-width:90px}.ptbarh{width:90px}.ptwho small{font-size:.72rem}
+  .pthead{padding:10px;font-size:.92rem}
+  .ptcell{min-height:76px;padding:5px}
+  .ptblock{padding:6px 7px;border-radius:8px}
+  .ptblock b{font-size:.85rem}.ptblock small{font-size:.75rem}.ptblock .ptzeit{font-size:.78rem}
+  .ptpool .ptitems{max-height:300px}
+  .ptscroll{border-radius:12px}
+}
+@media(min-width:1000px){
+  .ptbar{margin:2px 0 12px}.ptbar .ptkw{font-size:1.12rem}
+  .ptlegend{font-size:.84rem;margin-bottom:12px}
+  .ptwrap{gap:18px}
+  .ptscroll{border-radius:12px;max-height:calc(100vh - 230px);overflow:auto}
+  .ptgrid{grid-template-columns:154px repeat(7,minmax(104px,1fr));min-width:882px}
+  .ptgrid.day{grid-template-columns:154px minmax(700px,1fr);min-width:854px}
+  .pthead{position:sticky;top:0;z-index:4;padding:11px 10px;font-size:.94rem}
+  .ptgrid>.pthead:first-child{z-index:7}
+  .ptwho{padding:11px 12px}.ptwho .avatar{width:34px;height:34px;font-size:.9rem}
+  .ptwho .ptnm{max-width:96px;font-size:.98rem}
+  .ptwho small{font-size:.76rem;margin-top:2px}
+  .ptbarh{width:96px;height:7px;margin-top:6px}
+  .ptcell{min-height:80px;padding:6px;gap:5px}
+  .ptblock{padding:7px 8px;border-radius:8px;transition:box-shadow .15s,border-color .15s}
+  .ptblock:hover{border-color:var(--pri);box-shadow:0 3px 10px rgba(16,24,40,.14)}
+  .ptblock b{font-size:.87rem}.ptblock small{font-size:.76rem}.ptblock .ptzeit{font-size:.79rem}
+  .ptgrid.day .ptblock{height:58px;padding:7px 9px}
+  .ptadd{min-width:34px;min-height:28px;opacity:.55}
+  .ptcell:hover .ptadd,.ptwho:hover .ptadd{opacity:1}
+  .ptpool,.ptdetail{border-radius:12px}
+  .ptpool .ptitems{max-height:430px}
+  .ptsect{padding:9px 12px}
+}
+@media(min-width:1000px) and (max-width:1399px){
+  .side{width:196px}.side .logo-c{width:142px}
+  #main{margin-left:196px;padding:8px 24px 48px}
+}
+@media(min-width:1000px) and (max-width:1599px){
+  .ptwrap{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"main main" "pool detail"}
+}
+@media(min-width:1400px){
+  #main{max-width:1520px}
+}
+@media(min-width:1600px){
+  .ptwrap{grid-template-columns:minmax(0,1fr) 330px;grid-template-areas:"main pool" "main detail"}
+  .ptgrid{grid-template-columns:164px repeat(7,minmax(112px,1fr));min-width:948px}
+  .ptgrid.day{grid-template-columns:164px minmax(760px,1fr);min-width:924px}
+  .ptwho .ptnm{max-width:106px}.ptbarh{width:106px}
+}
+
+@media(min-width:1000px) and (max-width:1199px){
+  .side{width:184px}.side .logo-c{width:132px}
+  #main{margin-left:184px;padding:8px 20px 48px}
+  .ptgrid{grid-template-columns:140px repeat(7,minmax(92px,1fr));min-width:784px}
+  .ptgrid.day{grid-template-columns:140px minmax(620px,1fr);min-width:760px}
+  .ptwho{padding:10px}.ptwho .avatar{width:30px;height:30px}
+  .ptwho .ptnm{max-width:84px;font-size:.92rem}.ptbarh{width:84px}
+  .ptblock b{font-size:.82rem}
+}
+.ptcell{min-width:0}.ptblock{overflow:hidden}
+@media(min-width:1000px) and (max-width:1199px){.ptblock{padding:6px}.ptblock .ptzeit{font-size:.74rem}}
