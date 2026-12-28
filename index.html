@@ -164,6 +164,20 @@ const ptIso=d=>d.getFullYear()+'-'+ptPad(d.getMonth()+1)+'-'+ptPad(d.getDate());
 const ptMonday=off=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7)+(off||0)*7);return d};
 const ptKw=d=>{const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));const day=(t.getUTCDay()+6)%7;t.setUTCDate(t.getUTCDate()-day+3);const first=new Date(Date.UTC(t.getUTCFullYear(),0,4));const fd=(first.getUTCDay()+6)%7;first.setUTCDate(first.getUTCDate()-fd+3);return 1+Math.round((t-first)/(7*864e5))};
 const ptFmtD=iso=>{const p=String(iso||'').split('-');return p.length===3?p[2]+'.'+p[1]+'.'+p[0]:iso};
+const ptParseD=iso=>{const p=String(iso||'').split('-').map(Number);return p.length===3&&p.every(isFinite)?new Date(p[0],p[1]-1,p[2]):null};
+/* Mehrtägig (Urlaub/Baustelle): Von-Datum bis Bis-Datum, optional Wochenende überspringen.
+   Gespeichert wird weiterhin ein Eintrag pro Tag (Tafel/Stunden bleiben gleich),
+   zusammengehalten über serieId + serieVon/serieBis/serieSkipWE. */
+const ptDateList=(von,bis,skipWE)=>{
+  const a=ptParseD(von),b=ptParseD(bis||von);if(!a||!b||b<a)return null;
+  if(Math.round((b-a)/864e5)>365)return 'long';
+  const out=[];for(let d=new Date(a);d<=b;d.setDate(d.getDate()+1)){
+    if(skipWE&&(d.getDay()===0||d.getDay()===6))continue;
+    out.push(ptIso(d));
+  }
+  return out;
+};
+const ptSerieDates=e=>e&&e.serieId?[...new Set(ptEins.filter(x=>x.serieId===e.serieId).map(x=>x.date).filter(Boolean))].sort():[];
 const ptProj=e=>projects.find(x=>x.id===e.projectId)||null;
 const ptTitel=e=>{const p=ptProj(e);return e.typ&&e.typ!=='baustelle'?PT_TYP[e.typ]:(p?p.name:(e.pname||'Baustelle'))};
 const ptSub=e=>{const p=ptProj(e);return p?(p.adresse||p.kundeName||''):(e.adresse||e.kunde||'')};
@@ -235,20 +249,23 @@ function ptMove(id,rowKey,date,extra){
   render();
 }
 /* Einsatz an mehrere Personen/Ressourcen geben: jeder bekommt denselben Einsatz in seiner Zeile. */
-function ptAssignMulti(id,rows,date,von,bis){
+function ptAssignMulti(id,rows,date,von,bis,dateBis,skipWE){
   if(role()!=='admin')return;
   const e=ptEins.find(x=>x.id===id);if(!e||!rows.length)return;
-  const entries=rows.map((rowKey,idx)=>{
-    let patch={date:date||'',von,bis};
+  const dates=date?ptDateList(date,dateBis||date,skipWE):[''];
+  if(!dates||dates==='long'||!dates.length){alert(dates==='long'?'Der Zeitraum ist zu lang (über ein Jahr).':(!dates?'Bitte Von- und Bis-Datum prüfen – Bis muss nach Von liegen.':'In dem Zeitraum liegt kein Arbeitstag (Wochenende überspringen ist an).'));return}
+  const serieId=dates.length>1?('pts'+Date.now().toString(36)+rid()):'';
+  const entries=rows.flatMap((rowKey,idx)=>dates.map((dte,didx)=>{
+    let patch={date:dte||'',von,bis,...(serieId?{serieId,serieVon:date,serieBis:dateBis||date,serieSkipWE:!!skipWE}:{})};
     if(rowKey.startsWith('res:')){const rid2=rowKey.slice(4);const r=ptResources([],[]).find(x=>x.id===rid2)||equipment.find(x=>x.id===rid2);patch={...patch,uid:'',name:'',resId:rid2,resName:r?(r.name||rid2):(e.resName||rid2)}}
     else{const u=ptPeople().find(x=>x.id===rowKey);patch={...patch,uid:rowKey,name:u?u.name:'',resId:'',resName:''}}
-    return {...e,...patch,id:idx===0?e.id:('pt'+Date.now().toString(36)+rid()+idx)};
-  });
+    return {...e,...patch,id:(idx===0&&didx===0)?e.id:('pt'+Date.now().toString(36)+rid()+idx+'_'+didx)};
+  }));
   const clashes=entries.filter(en=>en.date&&ptEins.find(x=>x.id!==e.id&&ptRowKey(x)===ptRowKey(en)&&x.date===en.date&&en.von<x.bis&&x.von<en.bis));
   if(clashes.length&&!confirm(clashes.map(en=>(en.resName||en.name||'')+' ist an dem Tag schon eingeplant.').join('\n')+'\n\nTrotzdem Einsatz geben?'))return;
   const next=ptEins.map(x=>x.id===e.id?entries[0]:x).concat(entries.slice(1));
   ptSel=entries[0].id;ptPick='';
-  ptSaveAll(next).then(()=>toast(entries.length>1?'Einsatz gegeben für '+entries.length+' Personen am '+ptFmtD(date):'Einsatz gegeben für '+ptFmtD(date)+' – Daten aus dem Pool übernommen')).catch(fail);
+  ptSaveAll(next).then(()=>toast(dates.length>1?'Einsatz gegeben: '+dates.length+' Tage ('+ptFmtD(dates[0])+'–'+ptFmtD(dates[dates.length-1])+(skipWE?', Wochenende übersprungen':'')+') für '+rows.length+' Personen':(rows.length>1?'Einsatz gegeben für '+rows.length+' Personen am '+ptFmtD(date):'Einsatz gegeben für '+ptFmtD(date)+' – Daten aus dem Pool übernommen'))).catch(fail);
   render();
 }
 /* HTML5 Drag & Drop (Maus). Touch: Pool-/Block antippen = auswählen, dann Zelle antippen. */
@@ -313,16 +330,17 @@ function plantafelHtml(){
     <h3 style='margin-top:8px'>${esc(ptTitel(sel))}</h3>
     <div class='ptrow'><span>${sel.resId?'Ressource':'Mitarbeiter'}</span><b>${esc(sel.resName||sel.name||'')}</b></div>${others.length?`<div class='ptrow'><span>Auch dabei</span><b>${esc(others.join(', '))}</b></div>`:''}
     <div class='ptrow'><span>Wann</span><b>${sel.date?esc(ptFmtD(sel.date))+' · '+esc(sel.von||'')+'–'+esc(sel.bis||'')+' Uhr':'Nicht terminiert (Pool) · '+esc(sel.von||'')+'–'+esc(sel.bis||'')+' Uhr'}</b></div>
+    ${sel.serieId?`<div class='ptrow'><span>Zeitraum</span><b>${esc(ptFmtD(sel.serieVon||sel.date))} – ${esc(ptFmtD(sel.serieBis||sel.date))} · ${ptSerieDates(sel).length} Tage${sel.serieSkipWE?' · Wochenende übersprungen':''}</b></div>`:''}
     ${sel.date&&!sel.resId&&(!sel.typ||sel.typ==='baustelle'||sel.typ==='werkstatt')?`<div class='ptrow'><span>Arbeitszeit Tag</span><b>${ptFmtH(ptHours(ptEins.filter(x=>ptRowKey(x)===ptRowKey(sel)&&x.date===sel.date)))} Std. (30 Min. Pause abgezogen)</b></div>`:''}
     ${kunde?`<div class='ptrow'><span>Kunde</span><b>${esc(kunde)}</b></div>`:''}
     ${adr?`<div class='ptrow'><span>Adresse</span><a class='ml' href='https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(adr)}' target='_blank' rel='noopener'>${esc(adr)}</a></div>`:''}
     ${sel.note?`<div class='ptrow'><span>Notiz</span><b>${esc(sel.note)}</b></div>`:''}
     <div style='display:flex;gap:8px;flex-wrap:wrap;margin-top:14px'>${p?`<button class='btn' data-a='open' data-id='${esc(p.id)}'>Projekt öffnen</button>`:''}
-    ${adm&&!sel.date?`<div class='ptassign'><b>Einsatz geben – Daten werden übernommen</b><label>Mitarbeiter / Ressource – mehrere möglich</label><div class='ptpeople'>${people.map(u=>`<label><input type='checkbox' class='ptAssignCheck' value='${esc(u.id)}' ${sel.uid===u.id?'checked':''}>${esc(u.name)}</label>`).join('')}${resources.map(r=>`<label><input type='checkbox' class='ptAssignCheck' value='res:${esc(r.id)}' ${sel.resId===r.id?'checked':''}>⚙ ${esc(r.name)}</label>`).join('')}</div><span class='hint'>2 oder 3 Leute auf dieselbe Baustelle? Einfach alle ankreuzen – jeder bekommt denselben Einsatz in seiner Zeile.</span><label>Datum</label><input class='t' type='date' id='ptAssignDate' value='${dayMode?isos[0]:(weekIsos.includes(today)?today:weekIsos[0])}'><div class='ptduo'><div><label>Von</label><input class='t' type='time' id='ptAssignVon' value='${esc(sel.von||'06:45')}'></div><div><label>Bis</label><input class='t' type='time' id='ptAssignBis' value='${esc(sel.bis||'16:45')}'></div></div><button class='primary' style='width:100%;padding:12px' data-a='ptAssign' data-id='${esc(sel.id)}'>✅ Einsatz geben</button><span class='hint'>Baustelle, Status und Notiz werden übernommen – die Uhrzeit kannst du hier vor dem Geben noch anpassen.</span></div>`:''}
+    ${adm&&!sel.date?`<div class='ptassign'><b>Einsatz geben – Daten werden übernommen</b><label>Mitarbeiter / Ressource – mehrere möglich</label><div class='ptpeople'>${people.map(u=>`<label><input type='checkbox' class='ptAssignCheck' value='${esc(u.id)}' ${sel.uid===u.id?'checked':''}>${esc(u.name)}</label>`).join('')}${resources.map(r=>`<label><input type='checkbox' class='ptAssignCheck' value='res:${esc(r.id)}' ${sel.resId===r.id?'checked':''}>⚙ ${esc(r.name)}</label>`).join('')}</div><span class='hint'>2 oder 3 Leute auf dieselbe Baustelle? Einfach alle ankreuzen – jeder bekommt denselben Einsatz in seiner Zeile.</span><div class='ptduo'><div><label>Von Datum</label><input class='t' type='date' id='ptAssignDate' value='${dayMode?isos[0]:(weekIsos.includes(today)?today:weekIsos[0])}'></div><div><label>Bis Datum (mehrtägig)</label><input class='t' type='date' id='ptAssignDateBis' value='${dayMode?isos[0]:(weekIsos.includes(today)?today:weekIsos[0])}'></div></div><label style='display:flex;gap:8px;align-items:center;font-weight:600'><input type='checkbox' id='ptAssignSkipWE' checked> Wochenende überspringen (Sa/So)</label><span class='hint'>Urlaub oder Baustelle über mehrere Tage: einfach Bis-Datum später wählen – eingetragen wird jeder Tag einzeln, ohne Wochenende, wenn der Haken gesetzt ist.</span><div class='ptduo'><div><label>Von</label><input class='t' type='time' id='ptAssignVon' value='${esc(sel.von||'06:45')}'></div><div><label>Bis</label><input class='t' type='time' id='ptAssignBis' value='${esc(sel.bis||'16:45')}'></div></div><button class='primary' style='width:100%;padding:12px' data-a='ptAssign' data-id='${esc(sel.id)}'>✅ Einsatz geben</button><span class='hint'>Baustelle, Status und Notiz werden übernommen – die Uhrzeit kannst du hier vor dem Geben noch anpassen.</span></div>`:''}
     ${adm&&sel.date?`<div class='ptassign' style='flex:1 1 100%'><b>Uhrzeit anpassen</b><div class='ptduo'><div><label>Von</label><input class='t' type='time' id='ptTimeVon' value='${esc(sel.von||'06:45')}'></div><div><label>Bis</label><input class='t' type='time' id='ptTimeBis' value='${esc(sel.bis||'16:45')}'></div></div><button class='primary' style='width:100%;padding:12px' data-a='ptTimeSave' data-id='${esc(sel.id)}'>Uhrzeit speichern</button></div><button class='btn' data-a='ptToPool' data-id='${esc(sel.id)}'>In den Pool</button>`:''}
     ${adm&&ptPick===sel.id?`<button class='btn' data-a='ptPickCancel'>Auswahl aufheben</button>`:''}
     ${adm&&!sel.date?`<button class='btn' data-a='ptPoolRemove' data-id='${esc(sel.id)}'>✕ Aus Pool entfernen</button>`:''}
-    ${adm?`<button class='btn' data-a='ptEdit' data-id='${esc(sel.id)}'>${ic('edit',16)} Bearbeiten</button><button class='btn' data-a='ptDel' data-id='${esc(sel.id)}'>${ic('trash',16)} Löschen</button>`:''}</div>
+    ${adm?`<button class='btn' data-a='ptEdit' data-id='${esc(sel.id)}'>${ic('edit',16)} Bearbeiten</button><button class='btn' data-a='ptDel' data-id='${esc(sel.id)}'>${ic('trash',16)} ${sel.serieId?'Diesen Tag löschen':'Löschen'}</button>${sel.serieId?`<button class='btn' data-a='ptDelSerie' data-id='${esc(sel.id)}'>${ic('trash',16)} Ganzen Zeitraum löschen</button>`:''}`:''}</div>
     </div></div>`;
   }else detail=`<div class='ptdetail'><div class='ptstrip'></div><div class='ptin'><h3>${dayMode?'Kein Einsatz an diesem Tag':'Kein Einsatz diese Woche'}</h3><p class='hint'>${adm?'Tippe auf ein + in der Tafel oder auf „Neuer Einsatz“, um jemanden einzuplanen.':(dayMode?'Für diesen Tag ist noch nichts eingeplant.':'Für diese Woche ist noch nichts eingeplant.')}</p></div></div>`;
   const legend=`<div class='ptlegend'><span><i style='background:var(--pri)'></i>Geplant</span><span><i style='background:#16a34a'></i>Bestätigt</span><span><i style='background:#15803d'></i>Fertig &amp; prüfen</span><span><i style='background:#2563eb'></i>Urlaub</span><span><i style='background:#ea580c'></i>Krank</span><span><i style='background:#666'></i>Werkstatt</span></div>`;
@@ -336,18 +354,25 @@ function plantafelHtml(){
 }
 function ptSheet(e){
   const adm=role()==='admin';if(!adm)return;
+  const serieDates=ptSerieDates(e);
+  const dateVon=e.serieVon||(serieDates.length?serieDates[0]:(e.date||''));
+  const dateBis=e.serieBis||(serieDates.length?serieDates[serieDates.length-1]:(e.date||''));
+  const skipWE=e.serieId?!!e.serieSkipWE:true;
   const people=ptPeople();if(e.uid&&!people.find(u=>u.id===e.uid))people.push({id:e.uid,name:e.name||'?'});
   const resAll=[...ptRes.map(r=>({id:r.id,name:r.name||'Ressource'})),...equipment.filter(x=>!ptRes.find(r=>r.id===x.id)).map(x=>({id:x.id,name:(x.name||x.id)+' ('+(EQTYPE[x.type]||'Gerät')+')'}))].sort((a,b)=>a.name.localeCompare(b.name,'de'));
   if(e.resId&&!resAll.find(r=>r.id===e.resId))resAll.push({id:e.resId,name:e.resName||e.resId});
   const cur=e.resId?('r|'+e.resId):('u|'+(e.uid||''));
+  const serieRows=new Set(e.serieId?ptEins.filter(x=>x.serieId===e.serieId).map(x=>x.resId?('r|'+x.resId):('u|'+x.uid)):[cur]);
   const projs=vp().slice().sort((a,b)=>(stat(a)==='beendet')-(stat(b)==='beendet')||a.name.localeCompare(b.name,'de'));
   sheet(`<h3>${e.id?'Einsatz bearbeiten':'Neuer Einsatz'}</h3><div class='ptform'>
-  <label>Mitarbeiter / Ressource – mehrere möglich</label><div class='ptpeople'>${people.map(u=>`<label><input type='checkbox' class='ptPersonCheck' value='u|${esc(u.id)}' data-name='${esc(u.name)}' ${'u|'+u.id===cur?'checked':''}>${esc(u.name)}</label>`).join('')}${resAll.map(r=>`<label><input type='checkbox' class='ptPersonCheck' value='r|${esc(r.id)}' data-name='${esc(r.name)}' ${'r|'+r.id===cur?'checked':''}>⚙ ${esc(r.name)}</label>`).join('')}</div><div class='hint'>2 oder 3 Leute auf dieselbe Baustelle? Einfach alle ankreuzen – jeder bekommt denselben Einsatz in seiner Zeile.</div>
+  <label>Mitarbeiter / Ressource – mehrere möglich</label><div class='ptpeople'>${people.map(u=>`<label><input type='checkbox' class='ptPersonCheck' value='u|${esc(u.id)}' data-name='${esc(u.name)}' ${serieRows.has('u|'+u.id)?'checked':''}>${esc(u.name)}</label>`).join('')}${resAll.map(r=>`<label><input type='checkbox' class='ptPersonCheck' value='r|${esc(r.id)}' data-name='${esc(r.name)}' ${serieRows.has('r|'+r.id)?'checked':''}>⚙ ${esc(r.name)}</label>`).join('')}</div><div class='hint'>2 oder 3 Leute auf dieselbe Baustelle? Einfach alle ankreuzen – jeder bekommt denselben Einsatz in seiner Zeile.</div>
   <label>Art</label><select class='t' id='ptTyp'>${Object.entries(PT_TYP).map(([k,v])=>`<option value='${k}' ${k===(e.typ||'baustelle')?'selected':''}>${v}</option>`).join('')}</select>
   <label>Baustelle</label><select class='t' id='ptProj'><option value=''>— keine —</option>${projs.map(p=>`<option value='${esc(p.id)}' ${p.id===e.projectId?'selected':''}>${esc(p.name)}${p.adresse?' · '+esc(p.adresse):''}</option>`).join('')}</select>
-  <div class='ptduo'><div><label>Datum (leer = Pool)</label><input class='t' type='date' id='ptDate' value='${esc(e.date||'')}'></div>
-  <div><label>Status</label><select class='t' id='ptStatus'>${Object.entries(PT_ST).map(([k,v])=>`<option value='${k}' ${k===(e.status||'geplant')?'selected':''}>${v}</option>`).join('')}</select></div></div>
-  <div class='hint'>Ohne Datum landet der Einsatz rechts im Pool „Nicht terminiert“ und kann später auf einen Tag gezogen werden.</div>
+  <div class='ptduo'><div><label>Von Datum (leer = Pool)</label><input class='t' type='date' id='ptDate' value='${esc(dateVon)}'></div>
+  <div><label>Bis Datum (mehrtägig)</label><input class='t' type='date' id='ptDateBis' value='${esc(dateBis)}'></div></div>
+  <label style='display:flex;gap:8px;align-items:center;font-weight:600'><input type='checkbox' id='ptSkipWE' ${skipWE?'checked':''}> Wochenende überspringen (Sa/So)</label>
+  <div class='hint'>Urlaub oder Baustelle über mehrere Tage: Von- und Bis-Datum wählen – eingetragen wird jeder Tag einzeln, mit Haken ohne Samstag/Sonntag. Ohne Datum landet der Einsatz rechts im Pool „Nicht terminiert“ und kann später auf einen Tag gezogen werden.${e.serieId?' Bearbeiten gilt für den ganzen Zeitraum.':''}</div>
+  <label>Status</label><select class='t' id='ptStatus'>${Object.entries(PT_ST).map(([k,v])=>`<option value='${k}' ${k===(e.status||'geplant')?'selected':''}>${v}</option>`).join('')}</select>
   <div class='ptduo'><div><label>Von</label><input class='t' type='time' id='ptVon' value='${esc(e.von||'06:45')}'></div>
   <div><label>Bis</label><input class='t' type='time' id='ptBis' value='${esc(e.bis||'16:45')}'></div></div>
   <label>Notiz</label><input class='t' id='ptNote' placeholder='z. B. Material mitnehmen' value='${esc(e.note||'')}'>
@@ -1556,7 +1581,7 @@ ptSel:el=>{if(ptSel===el.dataset.id){ptSel='-';ptPick=''}else{ptSel=el.dataset.i
 ptPoolSel:el=>{if(ptPick===el.dataset.id){ptPick='';ptSel='-'}else{ptSel=el.dataset.id;if(role()==='admin')ptPick=el.dataset.id}render()},
 ptPickCancel:()=>{ptPick='';ptSel='-';render()},
 ptPoolRemove:el=>{if(role()!=='admin')return;const e=ptEins.find(x=>x.id===el.dataset.id);if(!e)return;if(!confirm('Aus dem Pool entfernen?\n\n'+ptTitel(e)+'\n\nDer Eintrag wird gelöscht.'))return;if(ptPick===e.id)ptPick='';ptSel='-';ptSaveAll(ptEins.filter(x=>x.id!==e.id)).then(()=>toast('Aus Pool entfernt')).catch(fail);render()},
-ptAssign:el=>{if(role()!=='admin')return;const rows=[...document.querySelectorAll('.ptAssignCheck:checked')].map(x=>x.value),date=$('ptAssignDate'),von=$('ptAssignVon'),bis=$('ptAssignBis');if(!rows.length){alert('Bitte mindestens eine Person ankreuzen.');return}if(!date||!date.value){alert('Bitte Datum auswählen.');return}if(!von||!bis||!von.value||!bis.value){alert('Bitte Von- und Bis-Zeit eintragen.');return}if(bis.value<=von.value){alert('Die Bis-Zeit muss nach der Von-Zeit liegen.');return}ptAssignMulti(el.dataset.id,rows,date.value,von.value,bis.value)},
+ptAssign:el=>{if(role()!=='admin')return;const rows=[...document.querySelectorAll('.ptAssignCheck:checked')].map(x=>x.value),date=$('ptAssignDate'),von=$('ptAssignVon'),bis=$('ptAssignBis');if(!rows.length){alert('Bitte mindestens eine Person ankreuzen.');return}if(!date||!date.value){alert('Bitte Datum auswählen.');return}if(!von||!bis||!von.value||!bis.value){alert('Bitte Von- und Bis-Zeit eintragen.');return}if(bis.value<=von.value){alert('Die Bis-Zeit muss nach der Von-Zeit liegen.');return}const dateBis=$('ptAssignDateBis'),skipWE=$('ptAssignSkipWE');if(dateBis&&dateBis.value&&dateBis.value<date.value){alert('Das Bis-Datum muss nach dem Von-Datum liegen.');return}ptAssignMulti(el.dataset.id,rows,date.value,von.value,bis.value,dateBis?dateBis.value:date.value,skipWE?skipWE.checked:false)},
 ptTimeSave:el=>{if(role()!=='admin')return;const e=ptEins.find(x=>x.id===el.dataset.id),von=$('ptTimeVon'),bis=$('ptTimeBis');if(!e||!von||!bis)return;if(!von.value||!bis.value){alert('Bitte Von- und Bis-Zeit eintragen.');return}if(bis.value<=von.value){alert('Die Bis-Zeit muss nach der Von-Zeit liegen.');return}const nextE={...e,von:von.value,bis:bis.value};const clash=ptEins.find(x=>x.id!==e.id&&ptRowKey(x)===ptRowKey(nextE)&&x.date===nextE.date&&nextE.von<x.bis&&x.von<nextE.bis);if(clash&&!confirm((nextE.resName||nextE.name||'')+' ist an dem Tag schon eingeplant ('+clash.von+'–'+clash.bis+' Uhr, '+ptTitel(clash)+'). Trotzdem speichern?'))return;ptSaveAll(ptEins.map(x=>x.id===e.id?nextE:x)).then(()=>toast('Uhrzeit gespeichert: '+nextE.von+'–'+nextE.bis+' Uhr')).catch(fail);render()},
 ptCellClick:el=>{if(role()!=='admin')return;if(ptPick){ptMove(ptPick,el.dataset.row,el.dataset.date);return}},
 ptCell:el=>{if(role()!=='admin')return;if(ptPick){ptMove(ptPick,el.dataset.row,el.dataset.date);return}const row=el.dataset.row||'';if(row.startsWith('res:')){const r=ptResources([],[]).find(x=>x.id===row.slice(4));ptSheet({resId:row.slice(4),resName:r?r.name:'',date:el.dataset.date,typ:'baustelle'})}else{const u=ptPeople().find(x=>x.id===row);ptSheet({uid:row,name:u?u.name:'',date:el.dataset.date,typ:'baustelle'})}},
@@ -1573,14 +1598,30 @@ ptSave:el=>{
   const typ=$('ptTyp').value,pid=$('ptProj').value;
   const p=projects.find(x=>x.id===pid);
   if(typ==='baustelle'&&!pid){alert('Bitte eine Baustelle auswählen – oder oben die Art ändern, z. B. Werkstatt oder Urlaub.');return}
-  const base={typ,projectId:pid,pname:p?p.name:'',kunde:p?(p.kundeName||''):'',adresse:p?(p.adresse||''):'',date:$('ptDate').value,von:$('ptVon').value,bis:$('ptBis').value,status:$('ptStatus').value,note:$('ptNote').value.trim()};
+  const dateVon=$('ptDate').value,dateBisEl=$('ptDateBis'),skipEl=$('ptSkipWE');
+  const dateBis=dateBisEl?dateBisEl.value:'',skipWE=skipEl?skipEl.checked:false;
+  if(!dateVon&&dateBis){alert('Bitte auch ein Von-Datum eintragen – oder beide Daten leer lassen für den Pool.');return}
+  if(dateVon&&dateBis&&dateBis<dateVon){alert('Das Bis-Datum muss nach dem Von-Datum liegen.');return}
+  const dates=dateVon?ptDateList(dateVon,dateBis||dateVon,skipWE):[''];
+  if(!dates||dates==='long'||!dates.length){alert(dates==='long'?'Der Zeitraum ist zu lang (über ein Jahr).':(!dates?'Bitte Von- und Bis-Datum prüfen.':'In dem Zeitraum liegt kein Arbeitstag (Wochenende überspringen ist an). Haken rausnehmen, wenn Sa/So auch zählen sollen.'));return}
+  const orig=el.dataset.id?ptEins.find(x=>x.id===el.dataset.id):null;
+  const removedIds=new Set(orig&&orig.serieId?ptEins.filter(x=>x.serieId===orig.serieId).map(x=>x.id):(el.dataset.id?[el.dataset.id]:[]));
+  const serieId=dates.length>1?((orig&&orig.serieId)||('pts'+Date.now().toString(36)+rid())):'';
+  const base={typ,projectId:pid,pname:p?p.name:'',kunde:p?(p.kundeName||''):'',adresse:p?(p.adresse||''):'',von:$('ptVon').value,bis:$('ptBis').value,status:$('ptStatus').value,note:$('ptNote').value.trim(),...(serieId?{serieId,serieVon:dateVon,serieBis:dateBis||dateVon,serieSkipWE:skipWE}:{})};
   if(!base.von||!base.bis){alert('Bitte Von- und Bis-Zeit eintragen.');return}
   if(base.bis<=base.von){alert('Die Bis-Zeit muss nach der Von-Zeit liegen.');return}
-  const entries=checks.map((c,idx)=>{const raw=c.value||'',nm=c.dataset.name||'',isRes=raw.startsWith('r|');return{id:idx===0?(el.dataset.id||('pt'+Date.now().toString(36)+rid())):('pt'+Date.now().toString(36)+rid()+idx),uid:isRes?'':raw.slice(2),name:isRes?'':nm,resId:isRes?raw.slice(2):'',resName:isRes?nm:'',...base}});
-  if(base.date){const clashes=entries.filter(en=>ptEins.find(x=>x.id!==el.dataset.id&&ptRowKey(x)===ptRowKey(en)&&x.date===en.date&&en.von<x.bis&&x.von<en.bis));
-  if(clashes.length&&!confirm(clashes.map(en=>(en.resName||en.name)+' ist an dem Tag schon eingeplant.').join('\n')+'\n\nTrotzdem speichern?'))return}
-  const next=el.dataset.id?ptEins.map(x=>x.id===entries[0].id?entries[0]:x).concat(entries.slice(1)):[...ptEins,...entries];
-  ptSel=entries[0].id;ptPick='';ptSaveAll(next).then(()=>{close();toast(entries.length>1?'Einsatz gespeichert für '+entries.length+' Personen':(base.date?'Einsatz gespeichert':'Im Pool gespeichert'))}).catch(fail);
+  const entries=checks.flatMap((c,idx)=>{const raw=c.value||'',nm=c.dataset.name||'',isRes=raw.startsWith('r|');return dates.map((dte,didx)=>({id:(idx===0&&didx===0&&el.dataset.id)?el.dataset.id:('pt'+Date.now().toString(36)+rid()+idx+'_'+didx),uid:isRes?'':raw.slice(2),name:isRes?'':nm,resId:isRes?raw.slice(2):'',resName:isRes?nm:'',date:dte,...base}))});
+  if(dateVon){const clashes=entries.filter(en=>ptEins.find(x=>!removedIds.has(x.id)&&ptRowKey(x)===ptRowKey(en)&&x.date===en.date&&en.von<x.bis&&x.von<en.bis));
+  if(clashes.length&&!confirm([...new Set(clashes.map(en=>(en.resName||en.name)+' ist an '+clashes.filter(x=>ptRowKey(x)===ptRowKey(en)).length+' Tag(en) schon eingeplant.'))].join('\n')+'\n\nTrotzdem speichern?'))return}
+  const next=ptEins.filter(x=>!removedIds.has(x.id)).concat(entries);
+  ptSel=entries[0].id;ptPick='';ptSaveAll(next).then(()=>{close();toast(dates.length>1?'Gespeichert: '+dates.length+' Tage ('+ptFmtD(dates[0])+'–'+ptFmtD(dates[dates.length-1])+(skipWE?', Wochenende übersprungen':'')+') für '+checks.length+' Personen':(checks.length>1?'Einsatz gespeichert für '+checks.length+' Personen':(dateVon?'Einsatz gespeichert':'Im Pool gespeichert')))}).catch(fail);
+},
+ptDelSerie:el=>{
+  if(role()!=='admin')return;const e=ptEins.find(x=>x.id===el.dataset.id);if(!e||!e.serieId)return;
+  const days=ptSerieDates(e);
+  if(!confirm('Ganzen Zeitraum löschen?\n\n'+ptTitel(e)+' · '+ptFmtD(e.serieVon||days[0])+' – '+ptFmtD(e.serieBis||days[days.length-1])+' · '+days.length+' Tage\n\nAlle Tage und alle Personen dieses Zeitraums werden gelöscht.'))return;
+  ptPick='';ptSel='-';
+  ptSaveAll(ptEins.filter(x=>x.serieId!==e.serieId)).then(()=>toast('Zeitraum gelöscht ('+days.length+' Tage)')).catch(fail);render();
 },
 ptDel:el=>{
   if(role()!=='admin')return;const e=ptEins.find(x=>x.id===el.dataset.id);if(!e)return;
