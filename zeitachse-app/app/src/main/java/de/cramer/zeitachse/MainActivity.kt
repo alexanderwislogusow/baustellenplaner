@@ -1,7 +1,12 @@
 package de.cramer.zeitachse
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
+import android.location.Location
+import android.location.LocationManager
+import android.os.Handler
+import android.os.Looper
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -314,58 +319,182 @@ class MainActivity : Activity() {
             onPermissionClicked()
             return
         }
-        toast("Standort wird ermittelt …")
-        val client = LocationServices.getFusedLocationProviderClient(this)
-        try {
-            client.getCurrentLocation(
-                Priority.PRIORITY_HIGH_ACCURACY, CancellationTokenSource().token
-            ).addOnSuccessListener { loc ->
-                if (loc == null) {
-                    toast("Standort nicht gefunden. Bitte kurz warten und erneut tippen.")
-                } else {
-                    askOrtTyp(loc.latitude, loc.longitude)
-                }
-            }.addOnFailureListener {
-                toast("Standort nicht möglich: ${it.message ?: "unbekannt"}")
-            }
-        } catch (e: SecurityException) {
-            onPermissionClicked()
-        }
+        // Auswahl ZUERST zeigen (Bug bis 1.10): Vorher wurde erst der
+        // Standort geholt und nur ein Toast „Standort wird ermittelt …“
+        // gezeigt. Hing das GPS (drinnen, schwaches Signal), kam die
+        // Auswahl nie und man konnte nichts auswählen.
+        askOrtTyp()
     }
 
-    private fun askOrtTyp(lat: Double, lng: Double) {
-        val typen = arrayOf("Baustelle", "Werkstatt", "Zuhause")
+    private fun askOrtTyp() {
+        val typen = arrayOf("🏭 Werkstatt", "🏠 Zuhause", "🏗️ Baustelle")
         AlertDialog.Builder(this)
-            .setTitle("Was ist das hier?")
+            .setTitle("📍 Ich bin hier – was ist das?")
             .setItems(typen) { _, which ->
                 when (which) {
-                    0 -> askProjekt(lat, lng)
-                    1 -> saveOrtHere("werkstatt", "", "", "Werkstatt", lat, lng)
-                    else -> saveOrtHere("zuhause", "", "", "Zuhause", lat, lng)
+                    0 -> obtainLocation { lat, lng ->
+                        saveOrtHere("werkstatt", "", "", "Werkstatt", lat, lng)
+                    }
+                    1 -> obtainLocation { lat, lng ->
+                        saveOrtHere("zuhause", "", "", "Zuhause", lat, lng)
+                    }
+                    else -> askProjekt()
                 }
             }
             .setNegativeButton("Abbrechen", null)
             .show()
     }
 
-    private fun askProjekt(lat: Double, lng: Double) {
-        runTask {
-            val projekte = FirebaseApi.fetchProjects(applicationContext)
-            if (projekte.isEmpty()) {
-                "Keine Projekte gefunden. Bitte im Baustellenplaner ein Projekt anlegen."
-            } else {
+    private fun askProjekt() {
+        toast("Projekte werden geladen …")
+        executor.execute {
+            val projekte = try {
+                FirebaseApi.fetchProjects(applicationContext)
+            } catch (e: Throwable) {
                 runOnUiThread {
+                    toast("Projekte konnten nicht geladen werden: ${e.message ?: "unbekannt"}")
+                }
+                return@execute
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (projekte.isEmpty()) {
+                    toast("Keine Projekte gefunden. Bitte im Baustellenplaner ein Projekt anlegen.")
+                } else {
                     AlertDialog.Builder(this)
                         .setTitle("Welche Baustelle ist das?")
                         .setItems(projekte.map { it.second }.toTypedArray()) { _, which ->
                             val (pid, pname) = projekte[which]
-                            saveOrtHere("baustelle", pid, pname, pname, lat, lng)
+                            obtainLocation { lat, lng ->
+                                saveOrtHere("baustelle", pid, pname, pname, lat, lng)
+                            }
                         }
                         .setNegativeButton("Abbrechen", null)
                         .show()
                 }
-                "Projekt wählen …"
             }
+        }
+    }
+
+    /**
+     * Standort mit sichtbarem Warte-Dialog in der App, Zeitlimit und
+     * Rückfall auf den letzten bekannten Standort – statt endlosem
+     * „Standort wird ermittelt …“ ohne Auswahl (Bug bis 1.10).
+     */
+    private fun obtainLocation(onFound: (Double, Double) -> Unit) {
+        if (!isLocationEnabled()) {
+            AlertDialog.Builder(this)
+                .setTitle("Standort ist aus")
+                .setMessage(
+                    "Auf dem Handy ist der Standort ausgeschaltet, darum " +
+                        "kann die App diesen Ort nicht setzen. Bitte den " +
+                        "Standort einschalten und dann erneut „Ich bin hier“ tippen."
+                )
+                .setPositiveButton("Standort-Einstellungen öffnen") { _, _ ->
+                    try {
+                        startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                    } catch (e: Exception) {
+                        openAppSettings()
+                    }
+                }
+                .setNegativeButton("Abbrechen", null)
+                .show()
+            return
+        }
+
+        val client = LocationServices.getFusedLocationProviderClient(this)
+        val tokenSource = CancellationTokenSource()
+        val handler = Handler(Looper.getMainLooper())
+        var done = false
+        var dialog: AlertDialog? = null
+
+        fun finish(loc: Location) {
+            if (done) return
+            done = true
+            handler.removeCallbacksAndMessages(null)
+            dialog?.dismiss()
+            if (isFinishing || isDestroyed) return
+            onFound(loc.latitude, loc.longitude)
+        }
+
+        fun fail(message: String) {
+            if (done) return
+            done = true
+            handler.removeCallbacksAndMessages(null)
+            dialog?.dismiss()
+            if (isFinishing || isDestroyed) return
+            AlertDialog.Builder(this)
+                .setTitle("Standort nicht gefunden")
+                .setMessage(
+                    "$message\n\nBitte kurz ans Fenster oder nach draußen " +
+                        "gehen und es erneut versuchen."
+                )
+                .setPositiveButton("Erneut versuchen") { _, _ -> obtainLocation(onFound) }
+                .setNegativeButton("Abbrechen", null)
+                .show()
+        }
+
+        fun tryLastKnown(thenFail: String) {
+            try {
+                client.lastLocation
+                    .addOnSuccessListener { loc ->
+                        if (loc != null) finish(loc) else fail(thenFail)
+                    }
+                    .addOnFailureListener { fail(thenFail) }
+            } catch (e: SecurityException) {
+                fail(thenFail)
+            }
+        }
+
+        dialog = AlertDialog.Builder(this)
+            .setTitle("📍 Standort wird ermittelt …")
+            .setMessage("Bitte kurz warten, die App bleibt geöffnet.")
+            .setNegativeButton("Abbrechen") { _, _ ->
+                done = true
+                handler.removeCallbacksAndMessages(null)
+                tokenSource.cancel()
+            }
+            .setCancelable(false)
+            .show()
+
+        // Zeitlimit: Hängt das GPS, letzten bekannten Standort nehmen
+        // statt für immer zu warten.
+        handler.postDelayed({
+            if (!done) tryLastKnown("Der Standort konnte nicht ermittelt werden.")
+        }, 12000)
+
+        try {
+            client.getCurrentLocation(
+                Priority.PRIORITY_HIGH_ACCURACY, tokenSource.token
+            ).addOnSuccessListener { loc ->
+                if (loc != null) {
+                    finish(loc)
+                } else if (!done) {
+                    tryLastKnown("Der Standort konnte nicht ermittelt werden.")
+                }
+            }.addOnFailureListener {
+                if (!done) {
+                    tryLastKnown(
+                        "Standort nicht möglich: ${it.message ?: "unbekannt"}"
+                    )
+                }
+            }
+        } catch (e: SecurityException) {
+            done = true
+            handler.removeCallbacksAndMessages(null)
+            dialog?.dismiss()
+            onPermissionClicked()
+        }
+    }
+
+    private fun isLocationEnabled(): Boolean {
+        return try {
+            val manager =
+                getSystemService(Context.LOCATION_SERVICE) as LocationManager
+            manager.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
+                manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+        } catch (e: Exception) {
+            true
         }
     }
 
