@@ -402,7 +402,28 @@ class MainActivity : Activity() {
             return
         }
 
-        val client = LocationServices.getFusedLocationProviderClient(this)
+        // WICHTIG applicationContext statt Activity (Crash in 1.11):
+        // Die Activity-Variante hängt intern ein Lifecycle-Fragment an
+        // und prüft dafür „instanceof FragmentActivity“. Diese
+        // AndroidX-Klasse ist im manuellen Build nicht enthalten
+        // (kein Fragment-AAR), also stürzte die App beim Antippen von
+        // Werkstatt/Zuhause/Baustelle sofort ab
+        // (NoClassDefFoundError). Mit applicationContext gibt es
+        // diesen Pfad nicht – so macht es GeofenceManager schon immer.
+        val client = try {
+            LocationServices.getFusedLocationProviderClient(applicationContext)
+        } catch (e: Throwable) {
+            AlertDialog.Builder(this)
+                .setTitle("Standort nicht möglich")
+                .setMessage(
+                    "Der Standortdienst konnte nicht gestartet werden " +
+                        "(${e.message ?: e.javaClass.simpleName}). " +
+                        "Bitte die App erneut öffnen und es noch einmal versuchen."
+                )
+                .setPositiveButton("OK", null)
+                .show()
+            return
+        }
         val tokenSource = CancellationTokenSource()
         val handler = Handler(Looper.getMainLooper())
         var done = false
@@ -412,7 +433,7 @@ class MainActivity : Activity() {
             if (done) return
             done = true
             handler.removeCallbacksAndMessages(null)
-            dialog?.dismiss()
+            try { dialog?.dismiss() } catch (_: Throwable) {}
             if (isFinishing || isDestroyed) return
             onFound(loc.latitude, loc.longitude)
         }
@@ -421,7 +442,7 @@ class MainActivity : Activity() {
             if (done) return
             done = true
             handler.removeCallbacksAndMessages(null)
-            dialog?.dismiss()
+            try { dialog?.dismiss() } catch (_: Throwable) {}
             if (isFinishing || isDestroyed) return
             AlertDialog.Builder(this)
                 .setTitle("Standort nicht gefunden")
@@ -441,7 +462,7 @@ class MainActivity : Activity() {
                         if (loc != null) finish(loc) else fail(thenFail)
                     }
                     .addOnFailureListener { fail(thenFail) }
-            } catch (e: SecurityException) {
+            } catch (e: Throwable) {
                 fail(thenFail)
             }
         }
@@ -482,8 +503,11 @@ class MainActivity : Activity() {
         } catch (e: SecurityException) {
             done = true
             handler.removeCallbacksAndMessages(null)
-            dialog?.dismiss()
+            try { dialog?.dismiss() } catch (_: Throwable) {}
             onPermissionClicked()
+        } catch (e: Throwable) {
+            // Kein Absturz mehr an dieser Stelle: verständlich melden.
+            fail("Standort nicht möglich: ${e.message ?: e.javaClass.simpleName}")
         }
     }
 
