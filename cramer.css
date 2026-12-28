@@ -302,3 +302,10 @@ html[data-theme='dark'] .fchip.on{background:#14532d;color:#d1fae5;border-color:
 /* Projekt-Navigation nur einmal: Handy/Tablet unten in der Leiste, deshalb oben keine doppelten Tabs.
    Am Computer ist die untere Leiste ausgeblendet, dort bleiben die Tabs oben als einzige Projekt-Navigation. */
 @media(max-width:999px){.projTabs{display:none!important}}
+
+/* Foto-Filter kompakt: Art als kleine Chips in einer Scroll-Zeile, Raum als Dropdown daneben */
+.fotofilter{display:flex;gap:8px;align-items:center;margin:0 0 12px}
+.fchips-scroll{display:flex;gap:6px;overflow-x:auto;flex:1;min-width:0;padding:2px 0;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.fchips-scroll::-webkit-scrollbar{display:none}
+.fchip.sm{min-height:36px;padding:6px 12px;font-size:.85rem;white-space:nowrap;flex:none}
+select.t.fotofilterroom{width:auto;flex:0 1 44%;min-width:128px;max-width:260px;min-height:40px;padding:8px 10px;margin:0;font-size:.9rem}
