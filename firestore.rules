@@ -66,6 +66,7 @@ service cloud.firestore {
         && (isAdmin()
           || (changed().hasOnly(['status', 'archived']) && can('projstatus'))
           || (changed().hasOnly(['name']) && can('projanlegen'))
+          || (changed().hasOnly(['kundeName', 'adresse']) && can('projanlegen'))
           || (changed().hasOnly(['materials']) && can('matbearb'))
           // Projektcode in bestehendes Projekt zusammenführen: Material/Werkzeug ergänzen.
           || (changed().hasOnly(['materials', 'tools']) && can('projanlegen'))

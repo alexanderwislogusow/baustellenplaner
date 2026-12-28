@@ -185,41 +185,60 @@ object FirebaseApi {
     private val projectMeta = mutableMapOf<String, Triple<String, String, String>>()
 
     /**
-     * Alle aktiven Baustellen automatisch anlegen: Adresse steht im
-     * Projektnamen (z. B. „Hooverstraße 17“), Koordinaten kommen per
-     * Geocoding. Kein „Ich bin hier“ nötig. Manuell gesetzte Orte werden
-     * nie überschrieben. Gibt eine kurze Zusammenfassung zurück.
+     * Alle aktiven Baustellen automatisch anlegen: Die Adresse kommt aus
+     * den Kundendaten des Projekts (Feld `adresse`), sonst wie bisher aus
+     * dem Projektnamen (z. B. „Hooverstraße 17“). Koordinaten per
+     * Geocoding, kein „Ich bin hier“ nötig. Ändert sich die eingetragene
+     * Kundenadresse, wird der Ort aktualisiert; ein danach manuell
+     * gesetzter Pin („Ich bin hier“) wird nicht überschrieben, bis sich
+     * die Adresse erneut ändert. Gibt eine kurze Zusammenfassung zurück.
      */
     fun autoCreateBaustellenOrte(context: Context): String {
         val projekte = fetchProjects(context)
         val vorhandene = fetchOrte(context)
             .filter { it.typ == "baustelle" }.map { it.projectId }.toSet()
         var neu = 0
+        var aktualisiert = 0
         var ohneAdresse = 0
         var nichtGefunden = 0
         for ((pid, pname) in projekte) {
-            if (pid in vorhandene) continue
             val meta = projectMeta[pid]
             val status = meta?.second.orEmpty().lowercase()
             if (status == "beendet" || status == "archiviert") continue
-            val adresse = meta?.third?.ifEmpty { pname } ?: pname
-            if (!AddressGeocoder.looksLikeAddress(adresse)) {
+            val kundenAdresse = meta?.third.orEmpty().trim()
+            val adresse = kundenAdresse.ifEmpty { pname }
+            val existiert = pid in vorhandene
+            if (existiert) {
+                // Nur eine (neue/geänderte) Kundenadresse aktualisiert den
+                // bestehenden Ort; ohne sie bleibt alles wie bisher.
+                if (kundenAdresse.isEmpty()) continue
+                if (Store.ortAdresse(context, pid) == kundenAdresse) continue
+                if (Store.ortManuellAdresse(context, pid) == kundenAdresse &&
+                    Store.ortAdresse(context, pid).isNotEmpty()
+                ) continue
+            } else if (kundenAdresse.isEmpty() &&
+                !AddressGeocoder.looksLikeAddress(adresse)
+            ) {
                 ohneAdresse++
                 continue
             }
-            if (neu >= 30) break
+            if (neu + aktualisiert >= 30) break
             val koord = AddressGeocoder.geocode(context, adresse)
             if (koord == null) {
                 nichtGefunden++
                 continue
             }
             saveOrt(context, "baustelle", pid, pname, pname, koord.first, koord.second)
-            neu++
+            if (kundenAdresse.isNotEmpty()) {
+                Store.setOrtAdresse(context, pid, kundenAdresse)
+            }
+            if (existiert) aktualisiert++ else neu++
             Thread.sleep(300)
         }
         val teile = mutableListOf<String>()
         if (neu > 0) teile.add("$neu Baustelle(n) automatisch aus der Adresse angelegt")
-        if (ohneAdresse > 0) teile.add("$ohneAdresse Projekt(e) ohne Adresse im Namen übersprungen")
+        if (aktualisiert > 0) teile.add("$aktualisiert Baustelle(n) auf die Kundenadresse aktualisiert")
+        if (ohneAdresse > 0) teile.add("$ohneAdresse Projekt(e) ohne Adresse übersprungen")
         if (nichtGefunden > 0) teile.add("$nichtGefunden Adresse(n) nicht gefunden")
         return if (teile.isEmpty()) "" else teile.joinToString(", ") + ". "
     }

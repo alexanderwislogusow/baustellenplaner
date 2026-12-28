@@ -143,6 +143,29 @@ object Store {
 
     fun ortById(context: Context, id: String): Ort? = orte(context).firstOrNull { it.id == id }
 
+    // ---- Kundenadresse je Projekt (lokal, kein neues Firestore-Feld nötig) ----
+    // ortAdresse: Adresse, aus der der Ort zuletzt automatisch angelegt wurde.
+    // ortManuell: Adresse, die galt, als der Ort per „Ich bin hier“ gesetzt
+    // wurde – dann überschreibt die Automatik den Pin nicht, bis sich die
+    // eingetragene Adresse ändert.
+
+    fun ortAdresse(context: Context, projectId: String): String =
+        prefs(context).getString("ortAdresse_$projectId", "") ?: ""
+
+    fun setOrtAdresse(context: Context, projectId: String, adresse: String) {
+        prefs(context).edit().putString("ortAdresse_$projectId", adresse).apply()
+    }
+
+    fun ortManuellAdresse(context: Context, projectId: String): String =
+        prefs(context).getString("ortManuell_$projectId", "") ?: ""
+
+    fun setOrtManuell(context: Context, projectId: String) {
+        if (projectId.isEmpty()) return
+        prefs(context).edit()
+            .putString("ortManuell_$projectId", ortAdresse(context, projectId))
+            .apply()
+    }
+
     // ---- Geofence-Zustand je Ort + letzter EXIT (für Fahrtzeit) ----
 
     fun state(context: Context, ortId: String): JSONObject? {

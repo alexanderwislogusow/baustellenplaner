@@ -528,6 +528,7 @@ class MainActivity : Activity() {
     ) {
         runTask {
             FirebaseApi.saveOrt(applicationContext, typ, projectId, projectName, name, lat, lng)
+            if (typ == "baustelle") Store.setOrtManuell(applicationContext, projectId)
             "Ort „$name“ gesetzt. " + syncOrteAndRegister() +
                 if (!GeofenceManager.hasBackgroundLocation(applicationContext)) {
                     " Bitte noch Standort „Immer zulassen“ erlauben."
