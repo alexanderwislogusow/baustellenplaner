@@ -1,7 +1,6 @@
 package de.cramer.zeitachse
 
 import android.content.Context
-import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.OutputStreamWriter
@@ -11,42 +10,13 @@ import java.net.URLEncoder
 
 /**
  * Firebase über REST – ohne Firebase-SDK, ohne google-services.json.
- * Zugangsdaten kommen ausschließlich aus dem Pairing-Code des
- * Baustellenplaners (Base64-JSON mit apiKey, projectId, uid).
- * Es sind keine Secrets im Code hinterlegt.
+ * Die Firebase-Kennung ist fest eingebaut (öffentliche Kennung wie in
+ * der Web-App, kein Geheimnis). Anmeldung direkt mit E-Mail/Passwort
+ * wie im Baustellenplaner – kein Pairing-Code nötig.
  */
 object FirebaseApi {
 
     class ApiException(message: String) : Exception(message)
-
-    // ---- Pairing-Code ----
-
-    /** Dekodiert den Pairing-Code (Base64-JSON) und speichert ihn verschlüsselt. */
-    fun importPairingCode(context: Context, code: String) {
-        val clean = code.trim().replace("\\s".toRegex(), "")
-        if (clean.isEmpty()) throw ApiException("Bitte zuerst den Pairing-Code einfügen.")
-        val jsonText = try {
-            String(Base64.decode(clean, Base64.DEFAULT), Charsets.UTF_8)
-        } catch (e: Exception) {
-            try {
-                String(Base64.decode(clean, Base64.URL_SAFE), Charsets.UTF_8)
-            } catch (e2: Exception) {
-                throw ApiException("Der Code ist kein gültiger Pairing-Code.")
-            }
-        }
-        val json = try {
-            JSONObject(jsonText)
-        } catch (e: Exception) {
-            throw ApiException("Der Code ist kein gültiger Pairing-Code.")
-        }
-        val apiKey = json.optString("apiKey").trim()
-        val projectId = json.optString("projectId").trim()
-        val uid = json.optString("uid").trim()
-        if (apiKey.isEmpty() || projectId.isEmpty() || uid.isEmpty()) {
-            throw ApiException("Im Code fehlen apiKey, projectId oder uid.")
-        }
-        Store.savePairing(context, apiKey, projectId, uid)
-    }
 
     // ---- Anmeldung (Identity Toolkit REST) ----
 
@@ -56,9 +26,6 @@ object FirebaseApi {
      * niemals das Passwort.
      */
     fun signIn(context: Context, email: String, password: String) {
-        if (!Store.hasPairing(context)) {
-            throw ApiException("Bitte zuerst den Pairing-Code übernehmen.")
-        }
         val body = JSONObject()
             .put("email", email.trim())
             .put("password", password)
@@ -69,12 +36,8 @@ object FirebaseApi {
         if (code !in 200..299) throw ApiException(friendlyAuthError(text, code))
         val json = JSONObject(text)
         val localId = json.optString("localId")
-        if (localId.isNotEmpty() && localId != Store.uid(context)) {
-            throw ApiException(
-                "Diese Anmeldung gehört nicht zum Pairing-Code. " +
-                    "Bitte den Code aus deinem eigenen Baustellenplaner-Zugang verwenden."
-            )
-        }
+        if (localId.isEmpty()) throw ApiException("Anmeldung fehlgeschlagen.")
+        Store.saveUid(context, localId)
         val expiresInSec = json.optString("expiresIn").toLongOrNull() ?: 3600L
         Store.saveSession(
             context,
@@ -182,6 +145,65 @@ object FirebaseApi {
             }
         }
         return orte.take(100)
+    }
+
+
+    // ---- Projekte lesen (für „Ich bin hier“ -> Baustelle wählen) ----
+
+    /** Alle sichtbaren Projekte als (id, Name), alphabetisch. */
+    fun fetchProjects(context: Context): List<Pair<String, String>> {
+        if (!Store.isLoggedIn(context)) throw ApiException("Bitte zuerst anmelden.")
+        val query = JSONObject().put(
+            "structuredQuery", JSONObject()
+                .put("from", JSONArray().put(JSONObject().put("collectionId", "projects")))
+                .put("limit", 100)
+        )
+        val (code, text) = firestoreRequest(
+            context, "POST", "${documentsBase(context)}:runQuery", query.toString()
+        )
+        if (code !in 200..299) throw ApiException(friendlyFirestoreError(text, code))
+        val out = mutableListOf<Pair<String, String>>()
+        val arr = JSONArray(text)
+        for (i in 0 until arr.length()) {
+            val doc = arr.optJSONObject(i)?.optJSONObject("document") ?: continue
+            val fields = doc.optJSONObject("fields") ?: continue
+            val id = doc.optString("name").substringAfterLast("/")
+            val name = stringField(fields, "name").ifEmpty { stringField(fields, "projectName") }
+            if (id.isNotEmpty() && name.isNotEmpty()) out.add(id to name)
+        }
+        return out.sortedBy { it.second.lowercase() }
+    }
+
+    // ---- Ort setzen („Ich bin hier“) ----
+
+    /**
+     * Speichert den aktuellen Standort als Ort in `zeitachseOrte`
+     * (gleiche Dokument-ID wie im Baustellenplaner, Radius 150 m).
+     */
+    fun saveOrt(
+        context: Context, typ: String, projectId: String, projectName: String,
+        name: String, lat: Double, lng: Double
+    ) {
+        if (!Store.isLoggedIn(context)) throw ApiException("Bitte zuerst anmelden.")
+        val uid = Store.uid(context)
+        val docId = uid + "_" + (projectId.ifEmpty { "ort-$typ" }) + "_" + typ
+        fun str(v: String) = JSONObject().put("stringValue", v)
+        fun dbl(v: Double) = JSONObject().put("doubleValue", v)
+        val fields = JSONObject()
+            .put("uid", str(uid))
+            .put("projectId", str(projectId))
+            .put("projectName", str(projectName))
+            .put("name", str(name))
+            .put("typ", str(typ))
+            .put("lat", dbl(lat))
+            .put("lng", dbl(lng))
+            .put("radius", JSONObject().put("integerValue", "150"))
+            .put("updatedAt", JSONObject().put("integerValue", System.currentTimeMillis().toString()))
+        val body = JSONObject().put("fields", fields)
+        val (code, text) = firestoreRequest(
+            context, "PATCH", "${documentsBase(context)}/zeitachseOrte/${enc(docId)}", body.toString()
+        )
+        if (code !in 200..299) throw ApiException(friendlyFirestoreError(text, code))
     }
 
     // ---- Zeitvorschlag schreiben ----

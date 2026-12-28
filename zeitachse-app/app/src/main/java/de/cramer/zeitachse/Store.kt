@@ -46,11 +46,17 @@ data class Ort(
  * Speicher der App.
  *
  * - [secure]: EncryptedSharedPreferences (Schlüssel im Android Keystore).
- *   Hier liegen Pairing-Daten (apiKey/projectId/uid), E-Mail und das
- *   Refresh-/ID-Token. Das Passwort wird nirgends gespeichert.
+ *   Hier liegen uid, E-Mail und das Refresh-/ID-Token.
+ *   Das Passwort wird nirgends gespeichert.
  * - [prefs]: normale SharedPreferences für Orte, Offline-Queue und
  *   Geofence-Zustände (keine Zugangsdaten).
  */
+/** Oeffentliche Firebase-Kennung des Baustellenplaners (wie in der Web-App). */
+object FirebaseConfig {
+    const val API_KEY = "AIzaSyAOM2mMPa3gqVrpJaRMBz0WU0BqsWARF4s"
+    const val PROJECT_ID = "baustellen-5f0ff"
+}
+
 object Store {
 
     private fun secure(context: Context): SharedPreferences {
@@ -69,21 +75,18 @@ object Store {
     fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences("zeitachse", Context.MODE_PRIVATE)
 
-    // ---- Pairing / Anmeldung (verschlüsselt) ----
+    // ---- Anmeldung (verschlüsselt) ----
+    // Firebase-Kennung ist fest eingebaut (oeffentliche Kennung wie in der
+    // Baustellenplaner-Web-App, kein Geheimnis) – kein Pairing-Code noetig.
+    // Die uid kommt beim Anmelden direkt von Firebase.
 
-    fun savePairing(context: Context, apiKey: String, projectId: String, uid: String) {
-        secure(context).edit()
-            .putString("apiKey", apiKey)
-            .putString("projectId", projectId)
-            .putString("uid", uid)
-            .apply()
-    }
-
-    fun apiKey(context: Context): String = secure(context).getString("apiKey", "") ?: ""
-    fun projectId(context: Context): String = secure(context).getString("projectId", "") ?: ""
+    fun apiKey(context: Context): String = FirebaseConfig.API_KEY
+    fun projectId(context: Context): String = FirebaseConfig.PROJECT_ID
     fun uid(context: Context): String = secure(context).getString("uid", "") ?: ""
-    fun hasPairing(context: Context): Boolean =
-        apiKey(context).isNotEmpty() && projectId(context).isNotEmpty() && uid(context).isNotEmpty()
+
+    fun saveUid(context: Context, uid: String) {
+        secure(context).edit().putString("uid", uid).apply()
+    }
 
     fun saveSession(
         context: Context,
@@ -106,7 +109,7 @@ object Store {
         secure(context).getString("refreshToken", "") ?: ""
 
     fun tokenExpiresAt(context: Context): Long = secure(context).getLong("tokenExpiresAt", 0L)
-    fun isLoggedIn(context: Context): Boolean = hasPairing(context) && refreshToken(context).isNotEmpty()
+    fun isLoggedIn(context: Context): Boolean = uid(context).isNotEmpty() && refreshToken(context).isNotEmpty()
 
     // ---- Schalter / Status ----
 

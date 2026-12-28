@@ -143,7 +143,6 @@ function zaVorNorm(v){const fm=+zaPick(v,['fahrtMin','fahrtMinuten','fahrtDauer'
   typ:String(zaPick(v,['typ','type'])||''),
   projectId:String(zaPick(v,['projectId','projektId','proj'])||''),
   projectName:String(zaPick(v,['projectName','projektName'])||'')}}
-const zaPairCode=()=>btoa(JSON.stringify({apiKey:firebaseConfig.apiKey,projectId:firebaseConfig.projectId,uid:me?me.uid:''}));
 function zaSub(){const key=me&&role()==='admin'?me.uid:'';if(key===zaKey)return;zaKey=key;
  ['zaO','zaV'].forEach(k=>{if(unsub[k]){unsub[k]();unsub[k]=null}});ZA.orte=[];ZA.vor=[];ZA.err='';
  if(!key)return;
@@ -157,7 +156,7 @@ function zaHtml(){if(role()!=='admin')return'';
  if(f.proj!==S.proj){f.proj=S.proj;f.lat='';f.lng='';f.name=f.typ==='baustelle'?pn(S.proj):ZA_TYP[f.typ]}
  let h=`<div class='sec'><span>Zeitachse (Test, nur für dich)</span></div><div class='card'>`;
  h+=`<div class='mut'>Die Begleit-App erkennt, wann du an einer Baustelle ankommst und wieder gehst, und legt hier Vorschläge ab. Übernehmen musst du sie selbst – nichts wird automatisch eingetragen.</div>`;
- h+=`<label>Pairing-Code für die Begleit-App</label><div class='rw'><input id='zaPair' readonly value='${esc(zaPairCode())}' style='flex:1;min-width:0'><button class='btn' data-a='zaCopyPair'>Kopieren</button></div><div class='mut' style='margin-top:6px'>Der Code verbindet die Begleit-App mit deinem Konto. Nur für dich – nicht weitergeben.</div>`;
+ h+=`<div class='mut' style='margin-top:8px'><b>Einrichten:</b> Begleit-App installieren, dort mit gleicher E-Mail und Passwort anmelden, Standort „Immer zulassen“ erlauben – fertig. Orte setzt du am einfachsten in der Begleit-App mit „Ich bin hier“.</div>`;
  if(ZA.err)h+=`<div class='mut' style='margin-top:10px'><b>${esc(ZA.err)}</b></div>`;
  h+=`<div class='sec' style='margin-top:18px'><span>Ort setzen</span></div>`;
  h+=`<div class='mut'>Baustelle gilt für das oben gewählte Projekt „${esc(pn(S.proj))}“. Werkstatt und Zuhause gelten unabhängig vom Projekt. Am einfachsten: vor Ort auf „Ich bin hier“ tippen, dann speichern.</div>`;
@@ -289,9 +288,6 @@ const ACT={goHome:()=>{location.href='index.html'},goto(a){location.href='index.
    .then(()=>toast('Ort „'+name+'“ gespeichert')).catch(fail)},
  zaDelOrt(a){const o=ZA.orte.find(x=>x.id===a.dataset.id);
   if(confirm('Ort „'+((o&&o.name)||'')+'“ löschen?'))deleteDoc(doc(db,'zeitachseOrte',a.dataset.id)).catch(fail)},
- zaCopyPair(){const code=zaPairCode(),done=()=>toast('Pairing-Code kopiert');
-  const fb=()=>{const i=$('zaPair');if(i){i.focus();i.select();try{document.execCommand('copy');done();return}catch(e){}}toast('Bitte den Code von Hand kopieren')};
-  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(code).then(done).catch(fb);else fb()},
  zaAccept(a){const v=ZA.vor.find(x=>x.id===a.dataset.id);if(!v)return;const n=zaVorNorm(v),ed=ZA.edits[v.id]||{};
   if(!n.projectId){toast('Ohne Projekt kann der Vorschlag nicht übernommen werden');return}
   const date=ed.date||n.date,from=ed.from||n.from,to=ed.to||n.to;

@@ -71,48 +71,12 @@
                 android:textColor="@color/text"
                 android:textSize="15sp" />
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
-                android:text="1. Pairing-Code aus dem Baustellenplaner"
-                android:textColor="@color/text"
-                android:textSize="17sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="Code im Baustellenplaner kopieren und hier einfügen. Der Knopf übernimmt ihn auch direkt aus der Zwischenablage."
-                android:textColor="@color/text_grau"
-                android:textSize="14sp" />
-
-            <EditText
-                android:id="@+id/codeInput"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:background="@color/weiss"
-                android:hint="Pairing-Code einfügen"
-                android:inputType="textNoSuggestions"
-                android:maxLines="3"
-                android:padding="12dp" />
-
-            <Button
-                android:id="@+id/codeButton"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:backgroundTint="@color/cramer_rot"
-                android:text="Code einfügen und übernehmen"
-                android:textColor="@color/weiss" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="20dp"
-                android:text="2. Anmelden wie im Baustellenplaner"
+                android:text="1. Anmelden wie im Baustellenplaner"
                 android:textColor="@color/text"
                 android:textSize="17sp"
                 android:textStyle="bold" />
@@ -160,19 +124,29 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="20dp"
-                android:text="3. Orte und Berechtigung"
+                android:text="2. Ort setzen"
                 android:textColor="@color/text"
                 android:textSize="17sp"
                 android:textStyle="bold" />
 
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Auf der Baustelle, in der Werkstatt oder zuhause einfach tippen und auswählen, was es ist. Der Rest läuft automatisch."
+                android:textColor="@color/text_grau"
+                android:textSize="14sp" />
+
             <Button
-                android:id="@+id/syncButton"
+                android:id="@+id/hereButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:backgroundTint="@color/cramer_rot"
-                android:text="Orte synchronisieren"
-                android:textColor="@color/weiss" />
+                android:padding="14dp"
+                android:text="📍 Ich bin hier"
+                android:textColor="@color/weiss"
+                android:textSize="17sp" />
 
             <Button
                 android:id="@+id/permissionButton"

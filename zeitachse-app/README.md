@@ -22,8 +22,7 @@ deiner Orte.
 
 Voraussetzung: Im Baustellenplaner sind deine Orte angelegt
 (Collection `zeitachseOrte`: Baustellen, Werkstatt, Zuhause mit Koordinate
-und Radius) und du hast dort den **Pairing-Code** kopiert.
-
+und Radius) und du hast dort den **
 1. App öffnen.
 2. **Code einfügen und übernehmen** tippen – der Code wird auch direkt aus
    der Zwischenablage übernommen.
@@ -96,8 +95,7 @@ aber ein Force-Stop beendet alles bis zum nächsten Öffnen).
   Secure Token REST, Firestore über REST v1 (`runQuery` mit
   `where uid ==`, Anlegen mit deterministischer Dokument-ID,
   Refresh bei 401).
-- Pairing-Code = Base64-JSON `{apiKey, projectId, uid}` aus dem
-  Baustellenplaner. Keine Secrets im Code.
+-   Baustellenplaner. Keine Secrets im Code.
 - Geofences über Play Services Location (ENTER/EXIT/DWELL,
   Loitering 5 Minuten).
 

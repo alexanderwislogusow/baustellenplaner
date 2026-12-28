@@ -1,9 +1,6 @@
 package de.cramer.zeitachse
 
 import android.Manifest
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -18,11 +15,15 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
 import java.util.concurrent.Executors
 
 /**
- * Eine einfache Activity (kein Compose): Status, Pairing-Code, Anmeldung,
- * Orte synchronisieren, Standort-Berechtigung, Test-Ereignis, Pause-Schalter.
+ * Eine einfache Activity (kein Compose): Anmelden wie im Baustellenplaner,
+ * „Ich bin hier“ setzt einen Ort, der Rest läuft automatisch
+ * (Orte laden, Geofences, Vorschläge senden). Kein Pairing-Code.
  */
 class MainActivity : AppCompatActivity() {
 
@@ -31,7 +32,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var statusText: TextView
     private lateinit var lastEventText: TextView
     private lateinit var pauseSwitch: Switch
-    private lateinit var codeInput: EditText
     private lateinit var emailInput: EditText
     private lateinit var passwordInput: EditText
     private lateinit var actionButtons: List<Button>
@@ -44,22 +44,19 @@ class MainActivity : AppCompatActivity() {
         statusText = findViewById(R.id.statusText)
         lastEventText = findViewById(R.id.lastEventText)
         pauseSwitch = findViewById(R.id.pauseSwitch)
-        codeInput = findViewById(R.id.codeInput)
         emailInput = findViewById(R.id.emailInput)
         passwordInput = findViewById(R.id.passwordInput)
 
-        val codeButton = findViewById<Button>(R.id.codeButton)
         val loginButton = findViewById<Button>(R.id.loginButton)
-        val syncButton = findViewById<Button>(R.id.syncButton)
+        val hereButton = findViewById<Button>(R.id.hereButton)
         val permissionButton = findViewById<Button>(R.id.permissionButton)
         val testButton = findViewById<Button>(R.id.testButton)
-        actionButtons = listOf(codeButton, loginButton, syncButton, permissionButton, testButton)
+        actionButtons = listOf(loginButton, hereButton, permissionButton, testButton)
 
         if (emailInput.text.isNullOrEmpty()) emailInput.setText(Store.email(this))
 
-        codeButton.setOnClickListener { onCodeClicked() }
         loginButton.setOnClickListener { onLoginClicked() }
-        syncButton.setOnClickListener { onSyncClicked() }
+        hereButton.setOnClickListener { onHereClicked() }
         permissionButton.setOnClickListener { onPermissionClicked() }
         testButton.setOnClickListener { onTestClicked() }
 
@@ -77,11 +74,16 @@ class MainActivity : AppCompatActivity() {
         }
 
         refreshStatus()
-        // Beim Start: abgelaufene EXITs finalisieren und Queue senden.
+        // Rest automatisch: beim Start Orte laden, Geofences setzen,
+        // abgelaufene EXITs finalisieren und Queue senden.
         executor.execute {
             try {
-                SuggestionEngine.finalizeExpired(applicationContext)
-                SuggestionEngine.flushQueue(applicationContext)
+                if (Store.isLoggedIn(applicationContext)) {
+                    syncOrteAndRegister()
+                } else {
+                    SuggestionEngine.finalizeExpired(applicationContext)
+                    SuggestionEngine.flushQueue(applicationContext)
+                }
             } catch (e: Exception) {
                 // Still bleiben, Status zeigt den Stand.
             }
@@ -112,33 +114,9 @@ class MainActivity : AppCompatActivity() {
 
     // ---- Aktionen ----
 
-    private fun onCodeClicked() {
-        var code = codeInput.text?.toString()?.trim().orEmpty()
-        if (code.isEmpty()) {
-            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            val clip: ClipData? = clipboard.primaryClip
-            code = clip?.takeIf { it.itemCount > 0 }
-                ?.getItemAt(0)?.coerceToText(this)?.toString()?.trim().orEmpty()
-            if (code.isNotEmpty()) codeInput.setText(code)
-        }
-        if (code.isEmpty()) {
-            toast("Bitte zuerst den Pairing-Code aus dem Baustellenplaner kopieren.")
-            return
-        }
-        runTask {
-            FirebaseApi.importPairingCode(applicationContext, code)
-            runOnUiThread { codeInput.setText("") }
-            "Pairing-Code übernommen. Jetzt mit E-Mail und Passwort anmelden."
-        }
-    }
-
     private fun onLoginClicked() {
         val email = emailInput.text?.toString()?.trim().orEmpty()
         val password = passwordInput.text?.toString().orEmpty()
-        if (!Store.hasPairing(this)) {
-            toast("Bitte zuerst den Pairing-Code übernehmen.")
-            return
-        }
         if (email.isEmpty() || password.isEmpty()) {
             toast("Bitte E-Mail und Passwort eingeben.")
             return
@@ -148,14 +126,6 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread { passwordInput.setText("") }
             "Angemeldet. " + syncOrteAndRegister()
         }
-    }
-
-    private fun onSyncClicked() {
-        if (!Store.isLoggedIn(this)) {
-            toast("Bitte zuerst Pairing-Code übernehmen und anmelden.")
-            return
-        }
-        runTask { syncOrteAndRegister() }
     }
 
     /** Orte von Firestore holen, speichern, Geofences setzen, Queue senden. */
@@ -169,9 +139,91 @@ class MainActivity : AppCompatActivity() {
         return "${orte.size} Ort(e) synchronisiert. $geofenceStatus $queueStatus"
     }
 
+
+    // ---- „Ich bin hier“: Ort direkt setzen, Rest automatisch ----
+
+    private fun onHereClicked() {
+        if (!Store.isLoggedIn(this)) {
+            toast("Bitte zuerst anmelden.")
+            return
+        }
+        if (!GeofenceManager.hasFineLocation(this)) {
+            onPermissionClicked()
+            return
+        }
+        toast("Standort wird ermittelt …")
+        val client = LocationServices.getFusedLocationProviderClient(this)
+        try {
+            client.getCurrentLocation(
+                Priority.PRIORITY_HIGH_ACCURACY, CancellationTokenSource().token
+            ).addOnSuccessListener { loc ->
+                if (loc == null) {
+                    toast("Standort nicht gefunden. Bitte kurz warten und erneut tippen.")
+                } else {
+                    askOrtTyp(loc.latitude, loc.longitude)
+                }
+            }.addOnFailureListener {
+                toast("Standort nicht möglich: ${it.message ?: "unbekannt"}")
+            }
+        } catch (e: SecurityException) {
+            onPermissionClicked()
+        }
+    }
+
+    private fun askOrtTyp(lat: Double, lng: Double) {
+        val typen = arrayOf("Baustelle", "Werkstatt", "Zuhause")
+        AlertDialog.Builder(this)
+            .setTitle("Was ist das hier?")
+            .setItems(typen) { _, which ->
+                when (which) {
+                    0 -> askProjekt(lat, lng)
+                    1 -> saveOrtHere("werkstatt", "", "", "Werkstatt", lat, lng)
+                    else -> saveOrtHere("zuhause", "", "", "Zuhause", lat, lng)
+                }
+            }
+            .setNegativeButton("Abbrechen", null)
+            .show()
+    }
+
+    private fun askProjekt(lat: Double, lng: Double) {
+        runTask {
+            val projekte = FirebaseApi.fetchProjects(applicationContext)
+            if (projekte.isEmpty()) {
+                "Keine Projekte gefunden. Bitte im Baustellenplaner ein Projekt anlegen."
+            } else {
+                runOnUiThread {
+                    AlertDialog.Builder(this)
+                        .setTitle("Welche Baustelle ist das?")
+                        .setItems(projekte.map { it.second }.toTypedArray()) { _, which ->
+                            val (pid, pname) = projekte[which]
+                            saveOrtHere("baustelle", pid, pname, pname, lat, lng)
+                        }
+                        .setNegativeButton("Abbrechen", null)
+                        .show()
+                }
+                "Projekt wählen …"
+            }
+        }
+    }
+
+    private fun saveOrtHere(
+        typ: String, projectId: String, projectName: String,
+        name: String, lat: Double, lng: Double
+    ) {
+        runTask {
+            FirebaseApi.saveOrt(applicationContext, typ, projectId, projectName, name, lat, lng)
+            "Ort „$name“ gesetzt. " + syncOrteAndRegister() +
+                if (!GeofenceManager.hasBackgroundLocation(applicationContext)) {
+                    " Bitte noch Standort „Immer zulassen“ erlauben."
+                } else {
+                    ""
+                }
+        }
+    }
+
     private fun onTestClicked() {
         if (!Store.isLoggedIn(this)) {
-            toast("Bitte zuerst Pairing-Code übernehmen und anmelden.")
+            toast("Bitte zuerst anmelden.")
             return
         }
         AlertDialog.Builder(this)
@@ -292,14 +344,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshStatus() {
         val orte = Store.orte(this)
-        val verbunden = when {
-            Store.isLoggedIn(this) ->
-                "Verbunden als ${Store.email(this).ifEmpty { "angemeldet" }}"
-            Store.hasPairing(this) -> "Pairing-Code vorhanden, noch nicht angemeldet"
-            else -> "Nicht verbunden (Pairing-Code fehlt)"
+        val verbunden = if (Store.isLoggedIn(this)) {
+            "Angemeldet als ${Store.email(this).ifEmpty { "angemeldet" }}"
+        } else {
+            "Nicht angemeldet"
         }
         val orteText = if (orte.isEmpty()) {
-            "Orte: keine synchronisiert"
+            "Orte: noch keine – auf der Baustelle „Ich bin hier“ tippen"
         } else {
             "Orte: ${orte.size} – " + orte.joinToString(", ") {
                 "${SuggestionEngine.displayName(it)} (${it.typ}, ${it.radius.toInt()} m)"
