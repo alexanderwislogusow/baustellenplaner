@@ -23,8 +23,6 @@ label{display:block;font-size:.82rem;font-weight:700;color:var(--muted);text-tra
 .btn{background:var(--card);border:1px solid var(--line);border-radius:12px;min-height:48px;padding:11px 16px;font-weight:700;font-size:.92rem;display:inline-flex;gap:7px;align-items:center;justify-content:center}
 .btn.p{background:var(--acc);border-color:var(--acc);color:#fff}.btn.big{padding:16px;font-size:1rem;flex:1}
 .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}.chip{border:1.5px solid var(--line);border-radius:20px;min-height:48px;padding:10px 14px;font-size:.88rem;font-weight:700;color:var(--muted)}.chip.on{border-color:var(--pri);background:var(--pri2);color:var(--pri)}
-.tm{text-align:center;padding:18px 14px}.tm .big{font-size:2.6rem;font-weight:800;letter-spacing:.02em;margin:6px 0 14px;font-variant-numeric:tabular-nums}
-.startb,.stopb{width:100%;min-height:60px;padding:18px;border-radius:16px;color:#fff;font-weight:800;font-size:1.1rem;display:flex;gap:10px;align-items:center;justify-content:center}.startb{background:var(--ok);color:#06210f}.stopb{background:var(--bad)}
 .lbl{font-size:.85rem;font-weight:700;color:var(--muted)}
 .er{display:flex;gap:6px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}.er>div:first-child{flex:1;min-width:0}.hh{font-weight:800;font-variant-numeric:tabular-nums}
 .dh{display:flex;justify-content:space-between;font-weight:800;font-size:.85rem;margin-top:10px}
@@ -68,7 +66,6 @@ const tmin=t=>{if(!t)return 0;const p=t.split(':');return (+p[0])*60+(+p[1]||0)}
 const dur=(a,b,pa)=>{let m=tmin(b)-tmin(a);if(m<0)m+=1440;m-=(+pa||0);return Math.max(m,0)};
 const hm=m=>Math.floor(m/60)+':'+pad(m%60);
 const dec=m=>(Math.round(m/60*100)/100).toString().replace('.',',');
-const fmtDur=ms=>{const s=Math.floor(ms/1000);return pad(Math.floor(s/3600))+':'+pad(Math.floor(s%3600/60))+':'+pad(s%60)};
 const addDays=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return ymd(d)};
 const weekStart=()=>{const d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7));return ymd(d)};
 const BLANK='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
@@ -76,8 +73,6 @@ const CATS=['Vorher','Nachher','Mangel','Sonstiges'];
 const lg=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const ls=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 const L={get cat(){return lg('bCat')||'Vorher'},set cat(v){ls('bCat',v)},get room(){return lg('bRoom')||''},set room(v){ls('bRoom',v)},get firma(){return lg('bFirma')||''},set firma(v){ls('bFirma',v)},get ag(){return lg('bAg')||''},set ag(v){ls('bAg',v)}};
-const getRun=()=>{try{return JSON.parse(lg('bRun'))}catch(e){return null}};
-const setRun=r=>ls('bRun',r?JSON.stringify(r):'');
 let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400)}
 const fail=e=>{console.error(e);toast('Fehler: '+(e&&(e.code||e.message)||'unbekannt'))};
 const logV=(pid,k,room,t)=>{if(!me||!pid)return;setDoc(doc(collection(db,'projects',pid,'verlauf')),{at:Date.now(),uid:me.uid,name:myName(),k,room:room||'',t}).catch(()=>{})};
@@ -203,13 +198,13 @@ function zaHtml(){if(role()!=='admin')return'';
    +merge+`</div>`}).join('');
  return h}
 function zeitHtml(){
- const run=getRun();const ed=S.edit?rowsZ.find(e=>e.id===S.edit):null;
- let h=`<div class='card tm'>`+(run?`<div class='lbl'>Läuft seit ${hhmm(run.start)} Uhr · ${esc(pn(run.proj))}</div><div class='big' id='tm'>${fmtDur(Date.now()-run.start)}</div><button class='stopb' data-a='stop'>${ic('stop',22)} Feierabend / Stopp</button>`:`<div class='lbl'>${esc(pn(S.proj))}</div><div class='big'>00:00:00</div><button class='startb' data-a='start'>${ic('play',22)} Arbeit starten</button>`)+`</div>`;
+ const ed=S.edit?rowsZ.find(e=>e.id===S.edit):null;
+ let h='';
  const all=zRows();const ws=weekStart();const wk=all.filter(e=>e.date>=ws).reduce((a,e)=>a+entMin(e),0);const tot=all.reduce((a,e)=>a+entMin(e),0);
  h+=`<div class='sums'><div><b>${hm(wk)}</b><span>Diese Woche (Std.)</span></div><div><b>${hm(tot)}</b><span>Gesamt Projekt (Std.)</span></div></div>`;
  h+=`<div class='sec'><span>${ed?'Eintrag ändern':'Zeit nachtragen'}</span>${ed?`<button class='lnk' data-a='cancelEdit'>Abbrechen</button>`:''}</div><div class='card'><div class='g2'><div><label>Datum</label><input type='date' id='mDate' value='${ed?ed.date:todayS()}'></div><div><label>Pause</label><select id='mPause'>${[0,15,30,45,60].map(o=>`<option value='${o}' ${(ed?+ed.pause:30)===o?'selected':''}>${o} min</option>`).join('')}</select></div><div><label>Von</label><input type='time' id='mFrom' value='${ed?ed.from:'07:00'}'></div><div><label>Bis</label><input type='time' id='mTo' value='${ed?ed.to:'16:00'}'></div></div><label>Tätigkeit (optional)</label><input id='mNote' value='${ed?esc(ed.note):''}' placeholder='z. B. Spachteln EG'><button class='btn p' style='width:100%;margin-top:12px;padding:14px' data-a='saveEntry'>${ic('check')} ${ed?'Änderung speichern':'Eintrag speichern'}</button></div>`;
  h+=`<div class='sec'><span>Zeiten</span><button class='lnk' data-a='printZeit'>Stundenzettel (PDF)</button></div>`;
- if(!all.length)h+=`<div class='empty'><span class='eico'>${ic('clock',30)}</span><b>Noch keine Zeiten</b>Tippe oben auf „Arbeit starten“, dann läuft deine Zeit.</div>`;
+ if(!all.length)h+=`<div class='empty'><span class='eico'>${ic('clock',30)}</span><b>Noch keine Zeiten</b>Trage deine Zeit oben nach oder übernimm unten einen Vorschlag aus der Zeitachse.</div>`;
  else{const days={};all.forEach(e=>(days[e.date]=days[e.date]||[]).push(e));h+=`<div class='card'>`+Object.keys(days).sort().reverse().map(d=>{const sum=days[d].reduce((a,e)=>a+entMin(e),0);return `<div class='dh'><span>${dayName(d)}, ${fmtD(d)}</span><span>${hm(sum)} Std.</span></div>`+days[d].map(e=>`<div class='er'><div><b>${esc(e.from)}–${esc(e.to)}</b> <span class='mut'>Pause ${esc(e.pause)} min</span>${e.uid!==myUid()?`<div class='mut'>${esc(e.name)}</div>`:''}${e.note?`<div class='mut'>${esc(e.note)}</div>`:''}</div><div class='hh'>${hm(entMin(e))}</div>${canZ(e)?`<button class='ib' data-a='editEntry' data-id='${esc(e.id)}'>${ic('edit',18)}</button><button class='ib' data-a='delEntry' data-id='${esc(e.id)}'>${ic('trash',18)}</button>`:''}</div>`).join('')}).join('')+`</div>`}
  return h+zaHtml()}
 function berichtHtml(){return `<div class='sec'><span>Neuen Bericht erstellen</span></div><button class='big2' data-a='newReport' data-t='regie'><span class='ico'>${ic('clock',26)}</span><span><b>Regiebericht</b><span>Stunden, Arbeiten und Material – vom Auftraggeber unterschreiben lassen</span></span></button><button class='big2' data-a='newReport' data-t='abnahme'><span class='ico'>${ic('check',26)}</span><span><b>Abnahmeprotokoll</b><span>Ergebnis, Mängel mit Foto und Frist, beide Unterschriften</span></span></button><div class='card'><div class='mut'>Tipp: Zeiten aus der Zeiterfassung und Fotos aus der Fotomappe werden mit einem Tipp übernommen. Unterschrift direkt mit dem Finger auf dem Display.</div></div>`}
@@ -288,8 +283,6 @@ const ACT={goHome:()=>{location.href='index.html'},goto(a){location.href='index.
  prof(){S.modal='prof';render()},
  closeModal(){S.modal=null;S.lbId=null;render()},
  saveUser(){L.firma=$('uFirma').value.trim();S.modal=null;render();toast('Gespeichert')},
- start(){setRun({proj:S.proj,start:Date.now()});render()},
- stop(){const r=getRun();if(!r)return;const s=new Date(r.start),n=new Date();setDoc(doc(collection(db,'projects',r.proj,'zeiten')),{uid:me.uid,name:myName(),date:ymd(s),from:hhmm(r.start),to:hhmm(n.getTime()),pause:0,note:'',createdAt:Date.now()}).catch(fail);setRun(null);render();toast('Zeit gespeichert – Pause bei Bedarf über „Ändern“ eintragen')},
  saveEntry(){const date=$('mDate').value,from=$('mFrom').value,to=$('mTo').value;if(!date||!from||!to){toast('Bitte Datum, Von und Bis ausfüllen');return}const o={date,from,to,pause:+$('mPause').value,note:$('mNote').value.trim()};
  if(S.edit){updateDoc(doc(db,'projects',S.proj,'zeiten',S.edit),o).catch(fail);S.edit=null}else setDoc(doc(collection(db,'projects',S.proj,'zeiten')),Object.assign({uid:me.uid,name:myName(),createdAt:Date.now()},o)).catch(fail);render();toast('Eintrag gespeichert')},
  editEntry(a){S.edit=a.dataset.id;render();window.scrollTo(0,300)},
@@ -439,7 +432,6 @@ async function printZeit(){const m=todayS().slice(0,7);const es=rowsZ.filter(e=>
  const h=kopf('Stundenzettel',L.firma,`Monat ${m.slice(5)}/${m.slice(0,4)}`,istCramer(L.firma,role()==='sub'))+`<table class='kv'>${kv('Bauvorhaben',esc(pn(S.proj)))}${kv('Mitarbeiter',esc(myName()))}</table><table><tr><th>Datum</th><th>Von</th><th>Bis</th><th>Pause</th><th>Std.</th><th>Tätigkeit</th></tr>${es.map(e=>`<tr><td>${dayName(e.date)}, ${fmtD(e.date)}</td><td>${esc(e.from)}</td><td>${esc(e.to)}</td><td>${esc(e.pause)} min</td><td>${dec(entMin(e))}</td><td>${esc(e.note)}</td></tr>`).join('')}<tr><th colspan='4'>Gesamt</th><th colspan='2'>${dec(tot)} Std.</th></tr></table><div class='sigs'><div><div class='box'></div><div class='ln'>Mitarbeiter: ${esc(myName())}</div></div><div><div class='box'></div><div class='ln'>Auftraggeber / Bauleitung</div></div></div>`;
  await showPrint(h)}
 
-setInterval(()=>{const e=$('tm'),r=getRun();if(e&&r)e.textContent=fmtDur(Date.now()-r.start)},1000);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme);
 applyTheme();render();
 onAuthStateChanged(auth,user=>{if(window.__bspBoot)window.__bspBoot.ready();authReady=true;me=user;
