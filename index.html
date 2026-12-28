@@ -64,13 +64,14 @@
 @media(max-width:1150px){.ptwrap{grid-template-columns:minmax(0,1fr);grid-template-areas:"pool" "main" "detail"}}
 .ptscroll{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--card);-webkit-overflow-scrolling:touch}
 .ptgrid{display:grid;grid-template-columns:158px repeat(7,minmax(116px,1fr));min-width:970px}
-.ptgrid.day{grid-template-columns:158px minmax(230px,1fr);min-width:420px}
-.ptgrid.day .ptcell{min-height:92px;padding:7px;gap:6px}
-.ptgrid.day .ptblock{padding:8px 10px}
+.ptgrid.day{grid-template-columns:158px minmax(460px,1fr);min-width:640px}
+.ptgrid.day .ptcell{min-height:92px;padding:7px;gap:6px;flex-direction:row;flex-wrap:wrap;align-content:flex-start;align-items:stretch}
+.ptgrid.day .ptblock{padding:8px 10px;flex:1 1 190px;width:auto;max-width:360px;min-width:170px}
+.ptgrid.day .ptadd{align-self:center;margin-top:0}
 .ptgrid.day .ptblock b{font-size:.92rem;white-space:normal}
 .ptgrid.day .ptblock small{font-size:.8rem;white-space:normal}
 .ptgrid.day .ptblock .ptzeit{font-size:.82rem}
-@media(max-width:600px){.ptgrid.day{grid-template-columns:132px minmax(200px,1fr);min-width:340px}.ptgrid.day .ptnm{max-width:82px}.ptgrid.day .ptbarh{width:82px}}
+@media(max-width:600px){.ptgrid.day{grid-template-columns:120px minmax(430px,1fr);min-width:560px}.ptgrid.day .ptblock{flex-basis:175px;min-width:160px}.ptgrid.day .ptnm{max-width:72px}.ptgrid.day .ptbarh{width:72px}}
 .ptseg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--card)}
 .ptseg button{border:0;background:none;color:var(--muted);font:inherit;font-weight:800;padding:9px 16px;cursor:pointer}
 .ptseg button.on{background:var(--pri);color:#fff}
@@ -110,7 +111,7 @@ button.pthead:hover{color:var(--pri)}
 .ptpool h3{margin:0;font-size:1rem}
 .ptpool .ptitems{display:flex;flex-direction:column;gap:5px;margin-top:10px;max-height:340px;overflow-y:auto}
 .ptpool .ptempty{color:var(--muted);font-size:.86rem;margin-top:8px}
-.ptpoolitem{display:flex;gap:5px;align-items:stretch}.ptpoolitem .ptblock{flex:1;min-width:0}.ptpoolx{flex:none;width:38px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--muted);cursor:pointer;font:inherit;font-weight:800}.ptpoolx:hover{color:var(--pri);border-color:var(--pri)}.ptassign{display:grid;gap:8px;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:8px;background:rgba(198,26,26,.04)}.ptassign label{font-weight:700;font-size:.86rem}.ptassign .t{width:100%;box-sizing:border-box;padding:10px}.ptpickbar{background:rgba(198,26,26,.08);border:1px solid var(--pri);border-radius:8px;padding:9px 12px;margin-bottom:10px;font-weight:700;font-size:.9rem;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ptpoolitem{display:flex;gap:5px;align-items:stretch}.ptpoolitem .ptblock{flex:1;min-width:0}.ptpoolx{flex:none;width:38px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--muted);cursor:pointer;font:inherit;font-weight:800}.ptpoolx:hover{color:var(--pri);border-color:var(--pri)}.ptassign{display:grid;gap:8px;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:8px;background:rgba(198,26,26,.04)}.ptassign label{font-weight:700;font-size:.86rem}.ptassign .ptduo{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ptassign .ptduo label{display:block;margin-bottom:4px}.ptassign .t{width:100%;box-sizing:border-box;padding:10px}.ptpickbar{background:rgba(198,26,26,.08);border:1px solid var(--pri);border-radius:8px;padding:9px 12px;margin-bottom:10px;font-weight:700;font-size:.9rem;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .ptdetail{border:1px solid var(--line);border-radius:8px;background:var(--card);overflow:hidden}
 .ptstrip{height:7px;background:var(--regen)}
 .ptdetail .ptin{padding:14px}
@@ -181,10 +182,10 @@ function ptResources(week,pool){
   planned.forEach(id=>{if(!out.find(r=>r.id===id)){const e=ptEins.find(x=>x.resId===id);out.push({id,name:(e&&e.resName)||id,kind:'Gerät',own:false})}});
   return out.sort((a,b)=>a.name.localeCompare(b.name,'de'));
 }
-function ptMove(id,rowKey,date){
+function ptMove(id,rowKey,date,extra){
   if(role()!=='admin')return;
   const e=ptEins.find(x=>x.id===id);if(!e)return;
-  let patch={date:date||''};
+  let patch={date:date||'',...(extra||{})};
   if(rowKey){
     if(rowKey.startsWith('res:')){const rid2=rowKey.slice(4);const r=ptResources([],[]).find(x=>x.id===rid2)||equipment.find(x=>x.id===rid2);patch={...patch,uid:'',name:'',resId:rid2,resName:r?(r.name||rid2):(e.resName||rid2)}}
     else{const u=ptPeople().find(x=>x.id===rowKey);patch={...patch,uid:rowKey,name:u?u.name:(e.name||''),resId:'',resName:''}}
@@ -247,8 +248,8 @@ function plantafelHtml(){
     ${adr?`<div class='ptrow'><span>Adresse</span><a class='ml' href='https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(adr)}' target='_blank' rel='noopener'>${esc(adr)}</a></div>`:''}
     ${sel.note?`<div class='ptrow'><span>Notiz</span><b>${esc(sel.note)}</b></div>`:''}
     <div style='display:flex;gap:8px;flex-wrap:wrap;margin-top:14px'>${p?`<button class='btn' data-a='open' data-id='${esc(p.id)}'>Projekt öffnen</button>`:''}
-    ${adm&&!sel.date?`<div class='ptassign'><b>Einsatz geben – Daten werden übernommen</b><label>Mitarbeiter / Ressource</label><select class='t' id='ptAssignRow'>${people.map(u=>`<option value='${esc(u.id)}' ${sel.uid===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}${resources.length?`<optgroup label='Geräte &amp; Fahrzeuge'>${resources.map(r=>`<option value='res:${esc(r.id)}' ${sel.resId===r.id?'selected':''}>${esc(r.name)}</option>`).join('')}</optgroup>`:''}</select><label>Datum</label><input class='t' type='date' id='ptAssignDate' value='${dayMode?isos[0]:(weekIsos.includes(today)?today:weekIsos[0])}'><button class='primary' style='width:100%;padding:12px' data-a='ptAssign' data-id='${esc(sel.id)}'>✅ Einsatz geben</button><span class='hint'>Baustelle, Zeiten, Status und Notiz bleiben wie im Pool eingetragen.</span></div>`:''}
-    ${adm&&sel.date?`<button class='btn' data-a='ptToPool' data-id='${esc(sel.id)}'>In den Pool</button>`:''}
+    ${adm&&!sel.date?`<div class='ptassign'><b>Einsatz geben – Daten werden übernommen</b><label>Mitarbeiter / Ressource</label><select class='t' id='ptAssignRow'>${people.map(u=>`<option value='${esc(u.id)}' ${sel.uid===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}${resources.length?`<optgroup label='Geräte &amp; Fahrzeuge'>${resources.map(r=>`<option value='res:${esc(r.id)}' ${sel.resId===r.id?'selected':''}>${esc(r.name)}</option>`).join('')}</optgroup>`:''}</select><label>Datum</label><input class='t' type='date' id='ptAssignDate' value='${dayMode?isos[0]:(weekIsos.includes(today)?today:weekIsos[0])}'><div class='ptduo'><div><label>Von</label><input class='t' type='time' id='ptAssignVon' value='${esc(sel.von||'07:00')}'></div><div><label>Bis</label><input class='t' type='time' id='ptAssignBis' value='${esc(sel.bis||'16:00')}'></div></div><button class='primary' style='width:100%;padding:12px' data-a='ptAssign' data-id='${esc(sel.id)}'>✅ Einsatz geben</button><span class='hint'>Baustelle, Status und Notiz werden übernommen – die Uhrzeit kannst du hier vor dem Geben noch anpassen.</span></div>`:''}
+    ${adm&&sel.date?`<div class='ptassign' style='flex:1 1 100%'><b>Uhrzeit anpassen</b><div class='ptduo'><div><label>Von</label><input class='t' type='time' id='ptTimeVon' value='${esc(sel.von||'07:00')}'></div><div><label>Bis</label><input class='t' type='time' id='ptTimeBis' value='${esc(sel.bis||'16:00')}'></div></div><button class='primary' style='width:100%;padding:12px' data-a='ptTimeSave' data-id='${esc(sel.id)}'>Uhrzeit speichern</button></div><button class='btn' data-a='ptToPool' data-id='${esc(sel.id)}'>In den Pool</button>`:''}
     ${adm&&ptPick===sel.id?`<button class='btn' data-a='ptPickCancel'>Auswahl aufheben</button>`:''}
     ${adm&&!sel.date?`<button class='btn' data-a='ptPoolRemove' data-id='${esc(sel.id)}'>✕ Aus Pool entfernen</button>`:''}
     ${adm?`<button class='btn' data-a='ptEdit' data-id='${esc(sel.id)}'>${ic('edit',16)} Bearbeiten</button><button class='btn' data-a='ptDel' data-id='${esc(sel.id)}'>${ic('trash',16)} Löschen</button>`:''}</div>
@@ -1485,7 +1486,8 @@ ptSel:el=>{if(ptSel===el.dataset.id){ptSel='-';ptPick=''}else{ptSel=el.dataset.i
 ptPoolSel:el=>{if(ptPick===el.dataset.id){ptPick='';ptSel='-'}else{ptSel=el.dataset.id;if(role()==='admin')ptPick=el.dataset.id}render()},
 ptPickCancel:()=>{ptPick='';ptSel='-';render()},
 ptPoolRemove:el=>{if(role()!=='admin')return;const e=ptEins.find(x=>x.id===el.dataset.id);if(!e)return;if(!confirm('Aus dem Pool entfernen?\n\n'+ptTitel(e)+'\n\nDer Eintrag wird gelöscht.'))return;if(ptPick===e.id)ptPick='';ptSel='-';ptSaveAll(ptEins.filter(x=>x.id!==e.id)).then(()=>toast('Aus Pool entfernt')).catch(fail);render()},
-ptAssign:el=>{if(role()!=='admin')return;const row=$('ptAssignRow'),date=$('ptAssignDate');if(!row||!date||!date.value){alert('Bitte Mitarbeiter und Datum auswählen.');return}ptMove(el.dataset.id,row.value,date.value)},
+ptAssign:el=>{if(role()!=='admin')return;const row=$('ptAssignRow'),date=$('ptAssignDate'),von=$('ptAssignVon'),bis=$('ptAssignBis');if(!row||!date||!date.value){alert('Bitte Mitarbeiter und Datum auswählen.');return}if(!von||!bis||!von.value||!bis.value){alert('Bitte Von- und Bis-Zeit eintragen.');return}if(bis.value<=von.value){alert('Die Bis-Zeit muss nach der Von-Zeit liegen.');return}ptMove(el.dataset.id,row.value,date.value,{von:von.value,bis:bis.value})},
+ptTimeSave:el=>{if(role()!=='admin')return;const e=ptEins.find(x=>x.id===el.dataset.id),von=$('ptTimeVon'),bis=$('ptTimeBis');if(!e||!von||!bis)return;if(!von.value||!bis.value){alert('Bitte Von- und Bis-Zeit eintragen.');return}if(bis.value<=von.value){alert('Die Bis-Zeit muss nach der Von-Zeit liegen.');return}const nextE={...e,von:von.value,bis:bis.value};const clash=ptEins.find(x=>x.id!==e.id&&ptRowKey(x)===ptRowKey(nextE)&&x.date===nextE.date&&nextE.von<x.bis&&x.von<nextE.bis);if(clash&&!confirm((nextE.resName||nextE.name||'')+' ist an dem Tag schon eingeplant ('+clash.von+'–'+clash.bis+' Uhr, '+ptTitel(clash)+'). Trotzdem speichern?'))return;ptSaveAll(ptEins.map(x=>x.id===e.id?nextE:x)).then(()=>toast('Uhrzeit gespeichert: '+nextE.von+'–'+nextE.bis+' Uhr')).catch(fail);render()},
 ptCellClick:el=>{if(role()!=='admin')return;if(ptPick){ptMove(ptPick,el.dataset.row,el.dataset.date);return}},
 ptCell:el=>{if(role()!=='admin')return;if(ptPick){ptMove(ptPick,el.dataset.row,el.dataset.date);return}const row=el.dataset.row||'';if(row.startsWith('res:')){const r=ptResources([],[]).find(x=>x.id===row.slice(4));ptSheet({resId:row.slice(4),resName:r?r.name:'',date:el.dataset.date,typ:'baustelle'})}else{const u=ptPeople().find(x=>x.id===row);ptSheet({uid:row,name:u?u.name:'',date:el.dataset.date,typ:'baustelle'})}},
 ptNew:()=>ptSheet({uid:auth.currentUser?auth.currentUser.uid:'',name:myName(),date:ptIso(new Date()),typ:'baustelle'}),
