@@ -232,7 +232,7 @@ body.ber .top .icb[href]{display:none}
   #main{max-width:1520px}
 }
 @media(min-width:1600px){
-  .ptwrap{grid-template-columns:minmax(0,1fr) 330px;grid-template-areas:"main pool" "main detail"}
+  .ptwrap{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"main main" "pool detail"}
   .ptgrid{grid-template-columns:164px repeat(7,minmax(112px,1fr));min-width:948px}
   .ptgrid.day{grid-template-columns:164px minmax(760px,1fr);min-width:924px}
   .ptwho .ptnm{max-width:106px}.ptbarh{width:106px}
