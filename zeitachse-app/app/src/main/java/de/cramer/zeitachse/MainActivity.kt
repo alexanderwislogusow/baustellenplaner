@@ -7,14 +7,15 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.app.TimePickerDialog
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.ActivityCompat
+import android.app.Activity
+import android.app.AlertDialog
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
@@ -25,7 +26,7 @@ import java.util.concurrent.Executors
  * „Ich bin hier“ setzt einen Ort, der Rest läuft automatisch
  * (Orte laden, Geofences, Vorschläge senden). Kein Pairing-Code.
  */
-class MainActivity : AppCompatActivity() {
+class MainActivity : Activity() {
 
     private val executor = Executors.newSingleThreadExecutor()
 
@@ -35,7 +36,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var emailInput: EditText
     private lateinit var passwordInput: EditText
     private lateinit var actionButtons: List<Button>
+    private lateinit var scheduleSwitch: Switch
+    private lateinit var scheduleStatusText: TextView
+    private lateinit var startTimeButton: Button
+    private lateinit var endTimeButton: Button
+    private lateinit var dayCheckBoxes: List<CheckBox>
     private var updatingSwitch = false
+    private var updatingSchedule = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -65,13 +72,43 @@ class MainActivity : AppCompatActivity() {
             Store.setEnabled(this, isChecked)
             runTask {
                 if (isChecked) {
-                    GeofenceManager.registerBlocking(applicationContext)
+                    WorkSchedule.applyBlocking(applicationContext)
                 } else {
+                    WorkSchedule.scheduleNextAlarm(applicationContext)
                     GeofenceManager.removeBlocking(applicationContext)
                     "Zeitachse pausiert – es wird nichts erfasst."
                 }
             }
         }
+
+        // Arbeitszeiten: Schalter, Wochentage Mo–So, Start-/Endzeit.
+        scheduleSwitch = findViewById(R.id.scheduleSwitch)
+        scheduleStatusText = findViewById(R.id.scheduleStatusText)
+        startTimeButton = findViewById(R.id.startTimeButton)
+        endTimeButton = findViewById(R.id.endTimeButton)
+        dayCheckBoxes = listOf(
+            findViewById(R.id.dayMo), findViewById(R.id.dayDi),
+            findViewById(R.id.dayMi), findViewById(R.id.dayDo),
+            findViewById(R.id.dayFr), findViewById(R.id.daySa),
+            findViewById(R.id.daySo)
+        )
+        scheduleSwitch.setOnCheckedChangeListener { _, isChecked ->
+            if (updatingSchedule) return@setOnCheckedChangeListener
+            WorkSchedule.setScheduleEnabled(this, isChecked)
+            applySchedule()
+        }
+        dayCheckBoxes.forEach { box ->
+            box.setOnCheckedChangeListener { _, _ ->
+                if (updatingSchedule) return@setOnCheckedChangeListener
+                val days = WorkSchedule.DAY_ORDER.filterIndexed { i, _ ->
+                    dayCheckBoxes[i].isChecked
+                }.toSet()
+                WorkSchedule.setDays(this, days)
+                applySchedule()
+            }
+        }
+        startTimeButton.setOnClickListener { pickTime(isStart = true) }
+        endTimeButton.setOnClickListener { pickTime(isStart = false) }
 
         refreshStatus()
         // Rest automatisch: beim Start Orte laden, Geofences setzen,
@@ -84,7 +121,7 @@ class MainActivity : AppCompatActivity() {
                     SuggestionEngine.finalizeExpired(applicationContext)
                     SuggestionEngine.flushQueue(applicationContext)
                 }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 // Still bleiben, Status zeigt den Stand.
             }
             runOnUiThread { refreshStatus() }
@@ -98,10 +135,10 @@ class MainActivity : AppCompatActivity() {
         if (Store.isEnabled(this) && Store.orte(this).isNotEmpty() &&
             GeofenceManager.hasFineLocation(this) &&
             GeofenceManager.hasBackgroundLocation(this) &&
-            !Store.geofencesActive(this)
+            Store.geofencesActive(this) != WorkSchedule.isActiveNow(this)
         ) {
             executor.execute {
-                GeofenceManager.registerBlocking(applicationContext)
+                WorkSchedule.applyBlocking(applicationContext)
                 runOnUiThread { refreshStatus() }
             }
         }
@@ -110,6 +147,54 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         executor.shutdown()
         super.onDestroy()
+    }
+
+    /** Arbeitszeiten übernehmen: Alarm stellen, Geofences an/aus. */
+    private fun applySchedule() {
+        refreshScheduleUi()
+        executor.execute {
+            val message = try {
+                WorkSchedule.applyBlocking(applicationContext)
+            } catch (e: Throwable) {
+                e.message ?: "Arbeitszeiten konnten nicht übernommen werden."
+            }
+            runOnUiThread {
+                toast(message)
+                refreshStatus()
+            }
+        }
+    }
+
+    private fun pickTime(isStart: Boolean) {
+        val current = if (isStart) WorkSchedule.startMin(this) else WorkSchedule.endMin(this)
+        TimePickerDialog(
+            this,
+            { _, hour, minute ->
+                val picked = hour * 60 + minute
+                val start = if (isStart) picked else WorkSchedule.startMin(this)
+                val end = if (isStart) WorkSchedule.endMin(this) else picked
+                if (end <= start) {
+                    toast("Die Endzeit muss nach der Startzeit liegen.")
+                } else {
+                    WorkSchedule.setTimes(this, start, end)
+                    applySchedule()
+                }
+            },
+            current / 60, current % 60, true
+        ).show()
+    }
+
+    private fun refreshScheduleUi() {
+        updatingSchedule = true
+        scheduleSwitch.isChecked = WorkSchedule.isScheduleEnabled(this)
+        val days = WorkSchedule.days(this)
+        WorkSchedule.DAY_ORDER.forEachIndexed { i, day ->
+            dayCheckBoxes[i].isChecked = day in days
+        }
+        startTimeButton.text = "Start ${WorkSchedule.formatMin(WorkSchedule.startMin(this))}"
+        endTimeButton.text = "Ende ${WorkSchedule.formatMin(WorkSchedule.endMin(this))}"
+        scheduleStatusText.text = WorkSchedule.statusText(this)
+        updatingSchedule = false
     }
 
     // ---- Aktionen ----
@@ -130,13 +215,20 @@ class MainActivity : AppCompatActivity() {
 
     /** Orte von Firestore holen, speichern, Geofences setzen, Queue senden. */
     private fun syncOrteAndRegister(): String {
+        // Baustellen automatisch aus der Adresse im Projektnamen anlegen,
+        // kein „Ich bin hier“ nötig (bleibt als Korrektur möglich).
+        val auto = try {
+            FirebaseApi.autoCreateBaustellenOrte(applicationContext)
+        } catch (e: Throwable) {
+            ""
+        }
         val orte = FirebaseApi.fetchOrte(applicationContext)
         Store.saveOrte(applicationContext, orte)
         SuggestionEngine.finalizeExpired(applicationContext)
         val geofenceStatus = GeofenceManager.registerBlocking(applicationContext)
         val queueStatus = SuggestionEngine.flushQueue(applicationContext)
         Store.setLastEvent(applicationContext, "Orte synchronisiert: ${orte.size}")
-        return "${orte.size} Ort(e) synchronisiert. $geofenceStatus $queueStatus"
+        return auto + "${orte.size} Ort(e) synchronisiert. $geofenceStatus $queueStatus"
     }
 
 
@@ -226,15 +318,47 @@ class MainActivity : AppCompatActivity() {
             toast("Bitte zuerst anmelden.")
             return
         }
+        // Orte frisch laden, falls sie im Baustellenplaner gesetzt wurden.
+        runTask {
+            val orte = try {
+                val fetched = FirebaseApi.fetchOrte(applicationContext)
+                Store.saveOrte(applicationContext, fetched)
+                fetched
+            } catch (e: Throwable) {
+                Store.orte(applicationContext)
+            }
+            if (orte.isEmpty()) {
+                "Bitte zuerst einen Ort setzen („📍 Ich bin hier“), " +
+                    "dann kann der Test Ankunft und Abfahrt simulieren."
+            } else {
+                val sorted = orte.sortedWith(
+                    compareByDescending<Ort> { it.typ == "baustelle" }
+                        .thenBy { SuggestionEngine.displayName(it) }
+                )
+                runOnUiThread { askTestOrt(sorted) }
+                "Ort für den Test wählen …"
+            }
+        }
+    }
+
+    private fun askTestOrt(orte: List<Ort>) {
+        val labels = orte.map {
+            "${SuggestionEngine.displayName(it)} (${it.typ})"
+        }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("Test-Ereignis senden?")
+            .setTitle("🧪 Test: Ankunft/Abfahrt simulieren")
             .setMessage(
-                "Es wird ein Zeitvorschlag für die letzte Stunde erstellt " +
-                    "(erste Baustelle oder „Test-Ereignis“). Du kannst ihn im " +
-                    "Baustellenplaner danach verwerfen."
+                "Du musst dafür nicht aus dem Haus. Die App tut so, als wärst " +
+                    "du vor gut einer Stunde an diesem Ort angekommen und vor " +
+                    "16 Minuten wieder gegangen. Daraus entsteht sofort ein " +
+                    "Zeitvorschlag im Baustellenplaner (Zeiterfassung → " +
+                    "Vorschläge), den du dort verwerfen kannst.\n\nWelcher Ort?"
             )
-            .setPositiveButton("Senden") { _, _ ->
-                runTask { "Test-Ereignis: " + SuggestionEngine.createTestVorschlag(applicationContext) }
+            .setItems(labels) { _, which ->
+                val ort = orte[which]
+                runTask {
+                    SuggestionEngine.simulateArrivalDeparture(applicationContext, ort)
+                }
             }
             .setNegativeButton("Abbrechen", null)
             .show()
@@ -276,7 +400,7 @@ class MainActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= 33) {
             permissions.add(Manifest.permission.POST_NOTIFICATIONS)
         }
-        ActivityCompat.requestPermissions(this, permissions.toTypedArray(), REQUEST_FINE)
+        requestPermissions(permissions.toTypedArray(), REQUEST_FINE)
     }
 
     private fun askBackgroundLocation() {
@@ -291,8 +415,7 @@ class MainActivity : AppCompatActivity() {
             )
             .setPositiveButton("Weiter") { _, _ ->
                 if (Build.VERSION.SDK_INT >= 29) {
-                    ActivityCompat.requestPermissions(
-                        this,
+                    requestPermissions(
                         arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION),
                         REQUEST_BACKGROUND
                     )
@@ -343,6 +466,12 @@ class MainActivity : AppCompatActivity() {
     // ---- Status / Helfer ----
 
     private fun refreshStatus() {
+        try { refreshStatusInternal() } catch (e: Throwable) {
+            try { statusText.text = "Status konnte nicht geladen werden: ${e.message ?: e.javaClass.simpleName}" } catch (_: Throwable) {}
+        }
+    }
+
+    private fun refreshStatusInternal() {
         val orte = Store.orte(this)
         val verbunden = if (Store.isLoggedIn(this)) {
             "Angemeldet als ${Store.email(this).ifEmpty { "angemeldet" }}"
@@ -364,6 +493,8 @@ class MainActivity : AppCompatActivity() {
         }
         val geofences = when {
             !Store.isEnabled(this) -> "Geofences: pausiert"
+            !WorkSchedule.isActiveNow(this) ->
+                "Geofences: aus (außerhalb der Arbeitszeiten)"
             Store.geofencesActive(this) -> "Geofences: aktiv"
             else -> "Geofences: nicht aktiv"
         }
@@ -380,6 +511,7 @@ class MainActivity : AppCompatActivity() {
         updatingSwitch = true
         pauseSwitch.isChecked = Store.isEnabled(this)
         updatingSwitch = false
+        if (::scheduleSwitch.isInitialized) refreshScheduleUi()
     }
 
     /** Aufgabe im Hintergrund ausführen, Ergebnis als Toast + Status zeigen. */
@@ -388,7 +520,7 @@ class MainActivity : AppCompatActivity() {
         executor.execute {
             val message = try {
                 block()
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 e.message ?: "Unbekannter Fehler."
             }
             runOnUiThread {

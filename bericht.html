@@ -156,7 +156,7 @@ function zaHtml(){if(role()!=='admin')return'';
  if(f.proj!==S.proj){f.proj=S.proj;f.lat='';f.lng='';f.name=f.typ==='baustelle'?pn(S.proj):ZA_TYP[f.typ]}
  let h=`<div class='sec'><span>Zeitachse (Test, nur für dich)</span></div><div class='card'>`;
  h+=`<div class='mut'>Die Begleit-App erkennt, wann du an einer Baustelle ankommst und wieder gehst, und legt hier Vorschläge ab. Übernehmen musst du sie selbst – nichts wird automatisch eingetragen.</div>`;
- h+=`<div class='mut' style='margin-top:8px'><b>Einrichten:</b> Begleit-App installieren, dort mit gleicher E-Mail und Passwort anmelden, Standort „Immer zulassen“ erlauben – fertig. Orte setzt du am einfachsten in der Begleit-App mit „Ich bin hier“.</div>`;
+ h+=`<div class='mut' style='margin-top:8px'><b>Einrichten:</b> Begleit-App installieren, dort mit gleicher E-Mail und Passwort anmelden, Standort „Immer zulassen“ erlauben – fertig. Baustellen legt die Begleit-App automatisch aus der Adresse im Projektnamen an (z. B. „Hooverstraße 17“) – „Ich bin hier“ brauchst du nur noch zur Korrektur oder für Werkstatt/Zuhause.</div>`;
  if(ZA.err)h+=`<div class='mut' style='margin-top:10px'><b>${esc(ZA.err)}</b></div>`;
  h+=`<div class='sec' style='margin-top:18px'><span>Ort setzen</span></div>`;
  h+=`<div class='mut'>Baustelle gilt für das oben gewählte Projekt „${esc(pn(S.proj))}“. Werkstatt und Zuhause gelten unabhängig vom Projekt. Am einfachsten: vor Ort auf „Ich bin hier“ tippen, dann speichern.</div>`;

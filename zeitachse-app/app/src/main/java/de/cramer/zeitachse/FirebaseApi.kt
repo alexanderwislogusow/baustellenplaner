@@ -169,9 +169,59 @@ object FirebaseApi {
             val fields = doc.optJSONObject("fields") ?: continue
             val id = doc.optString("name").substringAfterLast("/")
             val name = stringField(fields, "name").ifEmpty { stringField(fields, "projectName") }
-            if (id.isNotEmpty() && name.isNotEmpty()) out.add(id to name)
+            val status = stringField(fields, "status")
+            val adresse = stringField(fields, "adresse")
+                .ifEmpty { stringField(fields, "address") }
+                .ifEmpty { stringField(fields, "anschrift") }
+            if (id.isNotEmpty() && name.isNotEmpty()) {
+                out.add(id to name)
+                projectMeta[id] = Triple(name, status, adresse)
+            }
         }
         return out.sortedBy { it.second.lowercase() }
+    }
+
+    // Projekt-Metadaten aus dem letzten fetchProjects (Name, Status, Adresse).
+    private val projectMeta = mutableMapOf<String, Triple<String, String, String>>()
+
+    /**
+     * Alle aktiven Baustellen automatisch anlegen: Adresse steht im
+     * Projektnamen (z. B. „Hooverstraße 17“), Koordinaten kommen per
+     * Geocoding. Kein „Ich bin hier“ nötig. Manuell gesetzte Orte werden
+     * nie überschrieben. Gibt eine kurze Zusammenfassung zurück.
+     */
+    fun autoCreateBaustellenOrte(context: Context): String {
+        val projekte = fetchProjects(context)
+        val vorhandene = fetchOrte(context)
+            .filter { it.typ == "baustelle" }.map { it.projectId }.toSet()
+        var neu = 0
+        var ohneAdresse = 0
+        var nichtGefunden = 0
+        for ((pid, pname) in projekte) {
+            if (pid in vorhandene) continue
+            val meta = projectMeta[pid]
+            val status = meta?.second.orEmpty().lowercase()
+            if (status == "beendet" || status == "archiviert") continue
+            val adresse = meta?.third?.ifEmpty { pname } ?: pname
+            if (!AddressGeocoder.looksLikeAddress(adresse)) {
+                ohneAdresse++
+                continue
+            }
+            if (neu >= 30) break
+            val koord = AddressGeocoder.geocode(context, adresse)
+            if (koord == null) {
+                nichtGefunden++
+                continue
+            }
+            saveOrt(context, "baustelle", pid, pname, pname, koord.first, koord.second)
+            neu++
+            Thread.sleep(300)
+        }
+        val teile = mutableListOf<String>()
+        if (neu > 0) teile.add("$neu Baustelle(n) automatisch aus der Adresse angelegt")
+        if (ohneAdresse > 0) teile.add("$ohneAdresse Projekt(e) ohne Adresse im Namen übersprungen")
+        if (nichtGefunden > 0) teile.add("$nichtGefunden Adresse(n) nicht gefunden")
+        return if (teile.isEmpty()) "" else teile.joinToString(", ") + ". "
     }
 
     // ---- Ort setzen („Ich bin hier“) ----

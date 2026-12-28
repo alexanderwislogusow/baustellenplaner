@@ -11,8 +11,8 @@ android {
         applicationId = "de.cramer.zeitachse"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 6
+        versionName = "1.5"
     }
 
     buildTypes {
@@ -39,10 +39,9 @@ android {
 }
 
 dependencies {
-    implementation("androidx.core:core-ktx:1.13.1")
-    implementation("androidx.appcompat:appcompat:1.7.0")
-    // EncryptedSharedPreferences (Refresh-Token, durch Android Keystore geschützt)
-    implementation("androidx.security:security-crypto:1.1.0-alpha06")
-    // Geofencing (ENTER / EXIT / DWELL)
+    // Nur Play Services für Geofences. Bewusst kein AppCompat/AndroidX-Core/
+    // Security-Crypto: Plattform-APIs reichen und der manuelle Build kann
+    // keine falschen KMP-Artefakte (leere collection/annotation-JARs) ziehen,
+    // die in 1.1 zum Start-Absturz (NoClassDefFoundError) führten.
     implementation("com.google.android.gms:play-services-location:21.3.0")
 }
