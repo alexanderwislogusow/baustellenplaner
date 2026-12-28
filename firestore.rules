@@ -178,5 +178,43 @@ service cloud.firestore {
       }
     }
 
+
+    // Zeitachse (Test): Orte und Vorschläge der Begleit-App.
+    // Jeder sieht und ändert nur die eigenen Daten (uid muss die eigene sein).
+    match /zeitachseOrte/{id} {
+      allow read, delete: if signedIn() && resource.data.uid == request.auth.uid;
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'projectId', 'projectName', 'name', 'typ', 'lat', 'lng', 'radius', 'updatedAt'])
+        && request.resource.data.typ in ['baustelle', 'werkstatt', 'zuhause']
+        && request.resource.data.lat is number
+        && request.resource.data.lat >= -90 && request.resource.data.lat <= 90
+        && request.resource.data.lng is number
+        && request.resource.data.lng >= -180 && request.resource.data.lng <= 180
+        && request.resource.data.radius is number
+        && request.resource.data.radius >= 20 && request.resource.data.radius <= 1000;
+      allow update: if signedIn()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.keys().hasOnly(['uid', 'projectId', 'projectName', 'name', 'typ', 'lat', 'lng', 'radius', 'updatedAt'])
+        && request.resource.data.typ in ['baustelle', 'werkstatt', 'zuhause']
+        && request.resource.data.lat is number
+        && request.resource.data.lat >= -90 && request.resource.data.lat <= 90
+        && request.resource.data.lng is number
+        && request.resource.data.lng >= -180 && request.resource.data.lng <= 180
+        && request.resource.data.radius is number
+        && request.resource.data.radius >= 20 && request.resource.data.radius <= 1000;
+    }
+    match /zeitachseVorschlaege/{id} {
+      allow read, delete: if signedIn() && resource.data.uid == request.auth.uid;
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'vorschlag';
+      allow update: if signedIn()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.status in ['vorschlag', 'bestaetigt', 'verworfen'];
+    }
+
   }
 }

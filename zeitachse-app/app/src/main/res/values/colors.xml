@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cramer-Rot wie im Baustellenplaner (ROT) -->
+    <color name="cramer_rot">#C61A1A</color>
+    <color name="cramer_rot_dunkel">#9E1414</color>
+    <color name="weiss">#FFFFFF</color>
+    <color name="hintergrund">#F7F7F7</color>
+    <color name="text">#1D1D1D</color>
+    <color name="text_grau">#5A5A5A</color>
+</resources>
