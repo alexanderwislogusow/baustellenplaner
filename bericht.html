@@ -202,7 +202,7 @@ function zeitHtml(){
  let h='';
  const all=zRows();const ws=weekStart();const wk=all.filter(e=>e.date>=ws).reduce((a,e)=>a+entMin(e),0);const tot=all.reduce((a,e)=>a+entMin(e),0);
  h+=`<div class='sums'><div><b>${hm(wk)}</b><span>Diese Woche (Std.)</span></div><div><b>${hm(tot)}</b><span>Gesamt Projekt (Std.)</span></div></div>`;
- h+=`<div class='sec'><span>${ed?'Eintrag ändern':'Zeit nachtragen'}</span>${ed?`<button class='lnk' data-a='cancelEdit'>Abbrechen</button>`:''}</div><div class='card'><div class='g2'><div><label>Datum</label><input type='date' id='mDate' value='${ed?ed.date:todayS()}'></div><div><label>Pause</label><select id='mPause'>${[0,15,30,45,60].map(o=>`<option value='${o}' ${(ed?+ed.pause:30)===o?'selected':''}>${o} min</option>`).join('')}</select></div><div><label>Von</label><input type='time' id='mFrom' value='${ed?ed.from:'07:00'}'></div><div><label>Bis</label><input type='time' id='mTo' value='${ed?ed.to:'16:00'}'></div></div><label>Tätigkeit (optional)</label><input id='mNote' value='${ed?esc(ed.note):''}' placeholder='z. B. Spachteln EG'><button class='btn p' style='width:100%;margin-top:12px;padding:14px' data-a='saveEntry'>${ic('check')} ${ed?'Änderung speichern':'Eintrag speichern'}</button></div>`;
+ h+=`<div class='sec'><span>${ed?'Eintrag ändern':'Zeit nachtragen'}</span>${ed?`<button class='lnk' data-a='cancelEdit'>Abbrechen</button>`:''}</div><div class='card'><div class='g2'><div><label>Datum</label><input type='date' id='mDate' value='${ed?ed.date:todayS()}'></div><div><label>Pause</label><select id='mPause'>${[0,15,30,45,60].map(o=>`<option value='${o}' ${(ed?+ed.pause:30)===o?'selected':''}>${o} min</option>`).join('')}</select></div><div><label>Von</label><input type='time' id='mFrom' value='${ed?ed.from:'07:00'}'></div><div><label>Bis</label><input type='time' id='mTo' value='${ed?ed.to:'16:00'}'></div></div><label>Tätigkeit (optional)</label><input id='mNote' value='${ed?esc(ed.note):''}' placeholder='z. B. Spachteln EG'><div class='mut' style='margin-top:8px'>Beim Speichern wird dein Einsatz in der Plantafel an diese Zeit und Baustelle angepasst – kein doppelter Eintrag.</div><button class='btn p' style='width:100%;margin-top:12px;padding:14px' data-a='saveEntry'>${ic('check')} ${ed?'Änderung speichern':'Eintrag speichern'}</button></div>`;
  h+=`<div class='sec'><span>Zeiten</span><button class='lnk' data-a='printZeit'>Stundenzettel (PDF)</button></div>`;
  if(!all.length)h+=`<div class='empty'><span class='eico'>${ic('clock',30)}</span><b>Noch keine Zeiten</b>Trage deine Zeit oben nach oder übernimm unten einen Vorschlag aus der Zeitachse.</div>`;
  else{const days={};all.forEach(e=>(days[e.date]=days[e.date]||[]).push(e));h+=`<div class='card'>`+Object.keys(days).sort().reverse().map(d=>{const sum=days[d].reduce((a,e)=>a+entMin(e),0);return `<div class='dh'><span>${dayName(d)}, ${fmtD(d)}</span><span>${hm(sum)} Std.</span></div>`+days[d].map(e=>`<div class='er'><div><b>${esc(e.from)}–${esc(e.to)}</b> <span class='mut'>Pause ${esc(e.pause)} min</span>${e.uid!==myUid()?`<div class='mut'>${esc(e.name)}</div>`:''}${e.note?`<div class='mut'>${esc(e.note)}</div>`:''}</div><div class='hh'>${hm(entMin(e))}</div>${canZ(e)?`<button class='ib' data-a='editEntry' data-id='${esc(e.id)}'>${ic('edit',18)}</button><button class='ib' data-a='delEntry' data-id='${esc(e.id)}'>${ic('trash',18)}</button>`:''}</div>`).join('')}).join('')+`</div>`}
@@ -277,17 +277,59 @@ function pickPhoto(cb,cat,gal){S.pick=cb||null;S.pickCat=cat||null;$(gal?'fGal':
  try{for(const f of fs){const pid=await addPhoto(f,cat||L.cat,L.room);if(cb)cb(pid)}toast(fs.length>1?fs.length+' Fotos gespeichert':'Foto gespeichert')}catch(err){alert('Foto konnte nicht gespeichert werden: '+err.message)}
  if(S.form)draftSave();render()}));
 
+
+/* Zeiten -> Plantafel: Eingetragene Zeit passt den Einsatz an (Uhrzeit + Baustelle).
+   Verknuepft ueber zeitId, damit nichts doppelt entsteht: erst verknuepfter Einsatz,
+   dann geplanter Einsatz gleicher Person/Tag/Baustelle, dann einziger Baustellen-
+   Einsatz des Tages, sonst neu. Umgekehrt erzeugt die Plantafel keine Zeiten. */
+async function ptSyncZeit(items){
+ if(!items.length)return;
+ const ref=doc(db,'settings','plantafel'),snap=await getDoc(ref);
+ let eins=snap.exists()&&Array.isArray(snap.data().einsaetze)?snap.data().einsaetze.slice():[];
+ let changed=false;
+ for(const it of items){
+  const typ=it.typ||'baustelle';
+  const patch={uid:it.uid||me.uid,name:it.name||myName(),typ,projectId:typ==='werkstatt'?'':it.pid,pname:typ==='werkstatt'?'Werkstatt':pn(it.pid),date:it.date,von:it.from,bis:it.to,zeitId:it.zeitId,zeitPid:it.pid};
+  let idx=eins.findIndex(e=>e.zeitId===it.zeitId);
+  if(idx<0)idx=eins.findIndex(e=>!e.zeitId&&e.uid===patch.uid&&e.date===it.date&&(e.typ||'baustelle')===typ&&e.projectId===patch.projectId);
+  if(idx<0&&typ==='baustelle'){const c=eins.map((e,i)=>[e,i]).filter(([e])=>!e.zeitId&&e.uid===patch.uid&&e.date===it.date&&(e.typ||'baustelle')==='baustelle');if(c.length===1)idx=c[0][1]}
+  if(idx>=0){const old=eins[idx],upd={...old,...patch,quelle:old.quelle||'plantafel'};
+   if(old.serieId&&(old.von!==upd.von||old.bis!==upd.bis||old.projectId!==upd.projectId||old.date!==upd.date)){delete upd.serieId;delete upd.serieVon;delete upd.serieBis;delete upd.serieSkipWE}
+   if(JSON.stringify(upd)!==JSON.stringify(old)){eins[idx]=upd;changed=true}}
+  else{eins.push({id:'pt'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),status:'bestaetigt',note:'',...patch,quelle:'zeit'});changed=true}
+ }
+ if(changed)await setDoc(ref,{einsaetze:eins,updatedAt:Date.now()},{merge:true});
+}
+async function ptSyncZeitDel(zeitId){
+ const ref=doc(db,'settings','plantafel'),snap=await getDoc(ref);
+ if(!snap.exists()||!Array.isArray(snap.data().einsaetze))return;
+ const eins=snap.data().einsaetze,idx=eins.findIndex(e=>e.zeitId===zeitId);
+ if(idx<0)return;
+ let next;
+ if(eins[idx].quelle==='zeit')next=eins.filter((_,i)=>i!==idx);
+ else{next=eins.slice();const upd={...next[idx]};delete upd.zeitId;delete upd.zeitPid;next[idx]=upd}
+ await setDoc(ref,{einsaetze:next,updatedAt:Date.now()},{merge:true});
+}
+
 const ACT={goHome:()=>{location.href='index.html'},goto(a){location.href='index.html'+(a.dataset.h?'#'+a.dataset.h:'')},sideTab(a){if(S.form)ACT.closeForm(a);if(S.form)return;S.tab=a.dataset.t;render();window.scrollTo(0,0)},
  noop(){},
  tab(a){S.tab=a.dataset.t;render();window.scrollTo(0,0)},
  prof(){S.modal='prof';render()},
  closeModal(){S.modal=null;S.lbId=null;render()},
  saveUser(){L.firma=$('uFirma').value.trim();S.modal=null;render();toast('Gespeichert')},
- saveEntry(){const date=$('mDate').value,from=$('mFrom').value,to=$('mTo').value;if(!date||!from||!to){toast('Bitte Datum, Von und Bis ausfüllen');return}const o={date,from,to,pause:+$('mPause').value,note:$('mNote').value.trim()};
- if(S.edit){updateDoc(doc(db,'projects',S.proj,'zeiten',S.edit),o).catch(fail);S.edit=null}else setDoc(doc(collection(db,'projects',S.proj,'zeiten')),Object.assign({uid:me.uid,name:myName(),createdAt:Date.now()},o)).catch(fail);render();toast('Eintrag gespeichert')},
+ async saveEntry(){const date=$('mDate').value,from=$('mFrom').value,to=$('mTo').value;if(!date||!from||!to){toast('Bitte Datum, Von und Bis ausfüllen');return}const o={date,from,to,pause:+$('mPause').value,note:$('mNote').value.trim()};
+ const pid=S.proj,old=S.edit?rowsZ.find(e=>e.id===S.edit):null;let zeitId=S.edit;
+ try{if(S.edit)await updateDoc(doc(db,'projects',pid,'zeiten',S.edit),o);
+ else{const r=doc(collection(db,'projects',pid,'zeiten'));zeitId=r.id;await setDoc(r,Object.assign({uid:me.uid,name:myName(),createdAt:Date.now()},o))}}
+ catch(e){fail(e);return}
+ S.edit=null;render();
+ try{await ptSyncZeit([{zeitId,pid,date,from,to,typ:'baustelle',uid:(old&&old.uid)||me.uid,name:(old&&old.name)||myName()}]);toast('Eintrag gespeichert – Plantafel angepasst')}
+ catch(e){console.error(e);toast('Eintrag gespeichert – Plantafel konnte nicht angepasst werden (nur Admin)')}},
  editEntry(a){S.edit=a.dataset.id;render();window.scrollTo(0,300)},
  cancelEdit(){S.edit=null;render()},
- delEntry(a){if(confirm('Eintrag löschen?'))deleteDoc(doc(db,'projects',S.proj,'zeiten',a.dataset.id)).catch(fail)},
+ async delEntry(a){if(!confirm('Eintrag löschen?'))return;const id=a.dataset.id;
+  try{await deleteDoc(doc(db,'projects',S.proj,'zeiten',id))}catch(e){fail(e);return}
+  try{await ptSyncZeitDel(id);toast('Eintrag gelöscht – Plantafel angepasst')}catch(e){console.error(e);toast('Eintrag gelöscht – Plantafel konnte nicht angepasst werden (nur Admin)')}},
  zaHere(){if(!navigator.geolocation){toast('Standort geht auf diesem Gerät nicht – bitte Koordinaten von Hand eintragen');return}toast('Standort wird ermittelt …');
   navigator.geolocation.getCurrentPosition(p=>{ZA.form.lat=p.coords.latitude.toFixed(6);ZA.form.lng=p.coords.longitude.toFixed(6);render();toast('Standort übernommen – jetzt „Ort speichern“ tippen')},
    e=>toast('Standort nicht möglich: '+((e&&e.message)||'bitte Standort-Berechtigung erlauben')),{enableHighAccuracy:true,timeout:15000,maximumAge:60000})},
@@ -310,15 +352,20 @@ const ACT={goHome:()=>{location.href='index.html'},goto(a){location.href='index.
   const pause=ed.pause!=null&&ed.pause!==''?Math.max(0,parseInt(ed.pause,10)||0):n.pause;
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^\d{2}:\d{2}$/.test(from)||!/^\d{2}:\d{2}$/.test(to)){toast('Bitte Datum, Von und Bis prüfen');return}
   const note='Zeitachse'+(n.typ==='werkstatt'?' · Werkstatt (Laden/Abladen)'+(n.werkstattMin?' '+n.werkstattMin+' Min':''):'')+(n.fahrtMin?' · Fahrt '+n.fahrtMin+' Min':'');
-  const b=writeBatch(db);
-  b.set(doc(collection(db,'projects',n.projectId,'zeiten')),{uid:me.uid,name:myName(),date,from,to,pause,note,createdAt:Date.now(),quelle:'zeitachse'});
+  const b=writeBatch(db),syncItems=[];
+  const mainRef=doc(collection(db,'projects',n.projectId,'zeiten'));
+  b.set(mainRef,{uid:me.uid,name:myName(),date,from,to,pause,note,createdAt:Date.now(),quelle:'zeitachse'});
+  syncItems.push({zeitId:mainRef.id,pid:n.projectId,date,from,to,typ:n.typ==='werkstatt'?'werkstatt':'baustelle'});
   let inkl=0;
   n.zusammengefuehrt.forEach(m=>{if(!m||!/^\d{4}-\d{2}-\d{2}$/.test(m.date||'')||!/^\d{2}:\d{2}$/.test(m.from||'')||!/^\d{2}:\d{2}$/.test(m.to||''))return;
-   inkl++;
-   b.set(doc(collection(db,'projects',n.projectId,'zeiten')),{uid:me.uid,name:myName(),date:m.date,from:m.from,to:m.to,pause:Math.max(0,parseInt(m.pause,10)||0),note:'Zeitachse · Werkstatt (Laden/Abladen)'+(m.werkstattMin?' '+m.werkstattMin+' Min':'')+' · zusammen mit dieser Baustelle übernommen',createdAt:Date.now(),quelle:'zeitachse'});
+   inkl++;const wr=doc(collection(db,'projects',n.projectId,'zeiten'));
+   b.set(wr,{uid:me.uid,name:myName(),date:m.date,from:m.from,to:m.to,pause:Math.max(0,parseInt(m.pause,10)||0),note:'Zeitachse · Werkstatt (Laden/Abladen)'+(m.werkstattMin?' '+m.werkstattMin+' Min':'')+' · zusammen mit dieser Baustelle übernommen',createdAt:Date.now(),quelle:'zeitachse'});
+   syncItems.push({zeitId:wr.id,pid:n.projectId,date:m.date,from:m.from,to:m.to,typ:'werkstatt'});
    if(m.id)b.update(doc(db,'zeitachseVorschlaege',m.id),{status:'bestaetigt',updatedAt:Date.now()})});
   b.update(doc(db,'zeitachseVorschlaege',v.id),{status:'bestaetigt',updatedAt:Date.now()});
-  b.commit().then(()=>{delete ZA.edits[v.id];toast(inkl?'Zeit übernommen (inkl. Werkstatt)':'Zeit übernommen')}).catch(fail)},
+  b.commit().then(async()=>{delete ZA.edits[v.id];
+   try{await ptSyncZeit(syncItems);toast(inkl?'Zeit übernommen (inkl. Werkstatt) – Plantafel angepasst':'Zeit übernommen – Plantafel angepasst')}
+   catch(e){console.error(e);toast('Zeit übernommen – Plantafel konnte nicht angepasst werden (nur Admin)')}}).catch(fail)},
  zaReject(a){const v=ZA.vor.find(x=>x.id===a.dataset.id);const merged=v?zaVorNorm(v).zusammengefuehrt:[];
   if(!merged.length){updateDoc(doc(db,'zeitachseVorschlaege',a.dataset.id),{status:'verworfen',updatedAt:Date.now()})
    .then(()=>{delete ZA.edits[a.dataset.id];toast('Vorschlag verworfen')}).catch(fail);return}
