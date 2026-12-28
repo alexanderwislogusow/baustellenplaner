@@ -2,8 +2,6 @@ package de.cramer.zeitachse
 
 import android.content.Context
 import android.content.SharedPreferences
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKey
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -45,8 +43,9 @@ data class Ort(
 /**
  * Speicher der App.
  *
- * - [secure]: EncryptedSharedPreferences (Schlüssel im Android Keystore).
- *   Hier liegen uid, E-Mail und das Refresh-/ID-Token.
+ * - [secure]: eigene AES-GCM-Verschlüsselung mit Schlüssel im Android
+ *   Keystore (keine Security-Crypto/Tink-Abhängigkeit, die beim Start
+ *   abstürzen kann). Hier liegen uid, E-Mail und das Refresh-/ID-Token.
  *   Das Passwort wird nirgends gespeichert.
  * - [prefs]: normale SharedPreferences für Orte, Offline-Queue und
  *   Geofence-Zustände (keine Zugangsdaten).
@@ -59,18 +58,7 @@ object FirebaseConfig {
 
 object Store {
 
-    private fun secure(context: Context): SharedPreferences {
-        val masterKey = MasterKey.Builder(context.applicationContext)
-            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-            .build()
-        return EncryptedSharedPreferences.create(
-            context.applicationContext,
-            "zeitachse_secure",
-            masterKey,
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-        )
-    }
+    private fun secure(context: Context): SecurePrefs = SecurePrefs(context.applicationContext)
 
     fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences("zeitachse", Context.MODE_PRIVATE)
@@ -170,12 +158,38 @@ object Store {
         prefs(context).edit().remove("state_$ortId").apply()
     }
 
+    /** Rohzustand sichern/wiederherstellen (Test-Simulation darf echte Daten nicht zerstören). */
+    fun stateRaw(context: Context, ortId: String): String? =
+        prefs(context).getString("state_$ortId", null)
+
+    fun restoreStateRaw(context: Context, ortId: String, raw: String?) {
+        val editor = prefs(context).edit()
+        if (raw == null) editor.remove("state_$ortId") else editor.putString("state_$ortId", raw)
+        editor.apply()
+    }
+
+    fun lastExitRaw(context: Context): String? =
+        prefs(context).getString("lastExit", null)
+
+    fun restoreLastExitRaw(context: Context, raw: String?) {
+        val editor = prefs(context).edit()
+        if (raw == null) editor.remove("lastExit") else editor.putString("lastExit", raw)
+        editor.apply()
+    }
+
     /** Alle Orte mit noch nicht finalisiertem EXIT (pendingExitAt > 0). */
     fun pendingExitOrtIds(context: Context): List<String> =
         prefs(context).all.keys
             .filter { it.startsWith("state_") }
             .map { it.removePrefix("state_") }
             .filter { (state(context, it)?.optLong("pendingExitAt", 0L) ?: 0L) > 0L }
+
+    /** Alle Orte mit offenem Aufenthalt (enterAt > 0). */
+    fun openStateOrtIds(context: Context): List<String> =
+        prefs(context).all.keys
+            .filter { it.startsWith("state_") }
+            .map { it.removePrefix("state_") }
+            .filter { (state(context, it)?.optLong("enterAt", 0L) ?: 0L) > 0L }
 
     fun lastExit(context: Context): JSONObject? {
         val raw = prefs(context).getString("lastExit", null) ?: return null
@@ -222,4 +236,88 @@ object Store {
     }
 
     fun queueSize(context: Context): Int = queue(context).size
+}
+
+/**
+ * Kleine verschlüsselte Ablage für Zugangsdaten.
+ * AES-GCM mit Schlüssel im Android Keystore; schlägt die Verschlüsselung
+ * fehl, wird unverschlüsselt in den privaten App-Einstellungen gespeichert
+ * statt abzustürzen (Start darf nie an der Ablage scheitern).
+ */
+class SecurePrefs(context: Context) {
+    private val prefs: SharedPreferences =
+        context.getSharedPreferences("zeitachse_secure2", Context.MODE_PRIVATE)
+
+    private fun key(): javax.crypto.SecretKey {
+        val ks = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (ks.getEntry(ALIAS, null) as? java.security.KeyStore.SecretKeyEntry)?.let { return it.secretKey }
+        val gen = javax.crypto.KeyGenerator.getInstance(
+            android.security.keystore.KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore"
+        )
+        gen.init(
+            android.security.keystore.KeyGenParameterSpec.Builder(
+                ALIAS,
+                android.security.keystore.KeyProperties.PURPOSE_ENCRYPT or
+                    android.security.keystore.KeyProperties.PURPOSE_DECRYPT
+            )
+                .setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+                .build()
+        )
+        return gen.generateKey()
+    }
+
+    private fun encrypt(plain: String): String = try {
+        val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, key())
+        val data = cipher.iv + cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
+        "v1:" + android.util.Base64.encodeToString(data, android.util.Base64.NO_WRAP)
+    } catch (e: Throwable) {
+        "plain:" + plain
+    }
+
+    private fun decrypt(stored: String?): String? {
+        if (stored == null) return null
+        return try {
+            when {
+                stored.startsWith("plain:") -> stored.removePrefix("plain:")
+                stored.startsWith("v1:") -> {
+                    val data = android.util.Base64.decode(
+                        stored.removePrefix("v1:"), android.util.Base64.NO_WRAP
+                    )
+                    val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+                    cipher.init(
+                        javax.crypto.Cipher.DECRYPT_MODE, key(),
+                        javax.crypto.spec.GCMParameterSpec(128, data.copyOfRange(0, 12))
+                    )
+                    String(cipher.doFinal(data.copyOfRange(12, data.size)), Charsets.UTF_8)
+                }
+                else -> null
+            }
+        } catch (e: Throwable) {
+            null
+        }
+    }
+
+    fun getString(key: String, def: String?): String? =
+        decrypt(prefs.getString(key, null)) ?: def
+
+    fun getLong(key: String, def: Long): Long =
+        getString(key, null)?.toLongOrNull() ?: def
+
+    fun edit(): Editor = Editor()
+
+    inner class Editor {
+        private val values = mutableMapOf<String, String>()
+        fun putString(key: String, value: String): Editor { values[key] = encrypt(value); return this }
+        fun putLong(key: String, value: Long): Editor { values[key] = encrypt(value.toString()); return this }
+        fun apply() {
+            val e = prefs.edit()
+            values.forEach { (k, v) -> e.putString(k, v) }
+            e.apply()
+        }
+    }
+
+    companion object { private const val ALIAS = "zeitachse_master" }
 }

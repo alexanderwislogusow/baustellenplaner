@@ -76,6 +76,83 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="20dp"
+                android:text="Arbeitszeiten (Akku sparen)"
+                android:textColor="@color/text"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Die App erfasst nur in diesen Zeiten und schaltet sich automatisch an und aus. Außerhalb läuft kein Standort. Tipp: Endzeit mit etwas Puffer wählen, z. B. 30 Minuten nach Feierabend."
+                android:textColor="@color/text_grau"
+                android:textSize="14sp" />
+
+            <Switch
+                android:id="@+id/scheduleSwitch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@color/weiss"
+                android:padding="12dp"
+                android:text="Nur zu Arbeitszeiten erfassen"
+                android:textColor="@color/text"
+                android:textSize="15sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@color/weiss"
+                android:orientation="horizontal"
+                android:padding="8dp">
+
+                <CheckBox android:id="@+id/dayMo" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Mo" />
+                <CheckBox android:id="@+id/dayDi" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Di" />
+                <CheckBox android:id="@+id/dayMi" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Mi" />
+                <CheckBox android:id="@+id/dayDo" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Do" />
+                <CheckBox android:id="@+id/dayFr" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Fr" />
+                <CheckBox android:id="@+id/daySa" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Sa" />
+                <CheckBox android:id="@+id/daySo" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="So" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/startTimeButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="4dp"
+                    android:layout_weight="1"
+                    android:text="Start 06:45" />
+
+                <Button
+                    android:id="@+id/endTimeButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:text="Ende 16:45" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/scheduleStatusText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text=""
+                android:textColor="@color/text_grau"
+                android:textSize="14sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
                 android:text="1. Anmelden wie im Baustellenplaner"
                 android:textColor="@color/text"
                 android:textSize="17sp"
@@ -172,12 +249,58 @@
                 android:textSize="17sp"
                 android:textStyle="bold" />
 
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Ohne aus dem Haus zu gehen: Die App simuliert Ankunft und Abfahrt an einem deiner Orte und erzeugt sofort einen Zeitvorschlag im Baustellenplaner."
+                android:textColor="@color/text_grau"
+                android:textSize="14sp" />
+
             <Button
                 android:id="@+id/testButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="Test-Ereignis senden" />
+                android:backgroundTint="@color/cramer_rot"
+                android:padding="14dp"
+                android:text="🧪 Test: Ankunft/Abfahrt simulieren"
+                android:textColor="@color/weiss"
+                android:textSize="16sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:text="Update"
+                android:textColor="@color/text"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/updateStatusText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Die App prüft beim Start automatisch auf neue Versionen."
+                android:textColor="@color/text_grau"
+                android:textSize="14sp" />
+
+            <ProgressBar
+                android:id="@+id/updateProgress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:max="100"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/updateButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Update prüfen" />
 
             <TextView
                 android:id="@+id/lastEventText"

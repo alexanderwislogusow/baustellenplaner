@@ -40,6 +40,9 @@ object SuggestionEngine {
 
     fun onEnter(context: Context, ort: Ort, now: Long = System.currentTimeMillis()) {
         if (!Store.isEnabled(context)) return
+        // Außerhalb der Arbeitszeiten keine neue Ankunft erfassen
+        // (EXIT/DWELL laufen weiter, damit offene Aufenthalte sauber enden).
+        if (!WorkSchedule.isActiveNow(context, now)) return
         finalizeExpired(context, now)
         val existing = Store.state(context, ort.id)
         val pendingExitAt = existing?.optLong("pendingExitAt", 0L) ?: 0L
@@ -136,37 +139,74 @@ object SuggestionEngine {
         }
     }
 
-    private fun finalize(context: Context, ortId: String) {
-        val state = Store.state(context, ortId) ?: return
+    /**
+     * Arbeitszeit-Ende: Offene Aufenthalte mit Abfahrt = Fenster-Ende
+     * abschließen, damit kein Vorschlag verloren geht, wenn die
+     * Geofences danach entfernt werden. Unbestätigte (nur Vorbeifahren)
+     * werden verworfen.
+     */
+    fun closeOpenStays(context: Context, windowEndMs: Long) {
+        Store.openStateOrtIds(context).forEach { ortId ->
+            val state = Store.state(context, ortId) ?: return@forEach
+            val enterAt = state.optLong("enterAt", 0L)
+            val pendingExitAt = state.optLong("pendingExitAt", 0L)
+            when {
+                pendingExitAt > 0L -> finalize(context, ortId)
+                !state.optBoolean("confirmed", false) -> Store.clearState(context, ortId)
+                enterAt in 1 until windowEndMs -> {
+                    state.put("pendingExitAt", windowEndMs)
+                    Store.saveState(context, ortId, state)
+                    finalize(context, ortId)
+                }
+                // Ankunft erst nach Fenster-Ende: nichts anfassen.
+            }
+        }
+    }
+
+    private fun finalize(context: Context, ortId: String, test: Boolean = false): JSONObject? {
+        val state = Store.state(context, ortId) ?: return null
         val enterAt = state.optLong("enterAt", 0L)
         val exitAt = state.optLong("pendingExitAt", 0L)
         Store.clearState(context, ortId)
-        if (enterAt == 0L || exitAt == 0L || exitAt <= enterAt) return
+        if (enterAt == 0L || exitAt == 0L || exitAt <= enterAt) return null
         val ort = Store.ortById(context, ortId)
         if (ort == null) {
             Store.setLastEvent(context, "Ort nicht mehr vorhanden – Aufenthalt verworfen.")
-            return
+            return null
         }
         // Jeder bestätigte EXIT ist der mögliche Start der nächsten Fahrt.
         Store.saveLastExit(context, ort, exitAt)
-        if (ort.typ != "baustelle") {
+        if (ort.typ != "baustelle" && !test) {
             Store.setLastEvent(context, "Abfahrt gemerkt: ${displayName(ort)}")
-            return
+            return null
         }
         val vorschlag = buildVorschlag(context, ort, enterAt, exitAt, state)
+        if (test) {
+            // Eindeutige ID je Testlauf, damit ein verworfener Test den
+            // nächsten nicht blockiert (Firestore-Create meldet sonst 409).
+            vorschlag.put(
+                "docId",
+                sanitize(vorschlag.optString("docId") + "_test_" + System.currentTimeMillis() / 1000L)
+            )
+            vorschlag.put("ortName", "🧪 Test: " + displayName(ort))
+            vorschlag.put("quelle", "test-simulation")
+            vorschlag.put("pause", 0)
+        }
         Store.enqueue(context, vorschlag)
         Store.setLastEvent(
             context,
-            "Zeitvorschlag erstellt: ${displayName(ort)} " +
+            (if (test) "Test-Vorschlag erstellt: " else "Zeitvorschlag erstellt: ") +
+                "${displayName(ort)} " +
                 "${vorschlag.optString("from")}–${vorschlag.optString("to")} Uhr"
         )
         Notify.show(
             context,
-            "Neuer Zeitvorschlag",
+            if (test) "Test-Vorschlag erstellt" else "Neuer Zeitvorschlag",
             "${displayName(ort)}: ${vorschlag.optString("from")}–" +
                 "${vorschlag.optString("to")} Uhr – im Baustellenplaner prüfen."
         )
         flushQueue(context)
+        return vorschlag
     }
 
     private fun buildVorschlag(
@@ -263,30 +303,64 @@ object SuggestionEngine {
 
     // ---- Test-Ereignis ----
 
-    /** Simuliert einen Vorschlag (letzte Stunde) zum Prüfen der Verbindung. */
-    fun createTestVorschlag(context: Context): String {
+    /**
+     * Simuliert Ankunft + Aufenthalt + Abfahrt an einem gesetzten Ort,
+     * ohne das Haus verlassen zu müssen:
+     * Ankunft vor 76 Min., Aufenthalt nach 5 Min. bestätigt (DWELL),
+     * Abfahrt vor 16 Min. – damit ist auch die 15-Minuten-Frist für
+     * kurze Abwesenheit schon abgelaufen und der Vorschlag wird sofort
+     * erzeugt und gesendet. Echte Zustände (laufender Aufenthalt,
+     * letzte Abfahrt) werden danach wiederhergestellt.
+     */
+    fun simulateArrivalDeparture(context: Context, ort: Ort): String {
         val now = System.currentTimeMillis()
-        val ort = Store.orte(context).firstOrNull { it.typ == "baustelle" }
-            ?: Ort(
-                id = "test",
-                uid = Store.uid(context),
-                projectId = "test",
-                projectName = "Test",
-                name = "Test-Ereignis",
-                typ = "baustelle",
-                lat = 0.0,
-                lng = 0.0,
-                radius = 100.0
+        val exitAt = now - 16 * 60 * 1000L
+        val enterAt = exitAt - 60 * 60 * 1000L
+        val savedState = Store.stateRaw(context, ort.id)
+        val savedLastExit = Store.lastExitRaw(context)
+        try {
+            val state = JSONObject()
+                .put("enterAt", enterAt)
+                .put("confirmed", true) // DWELL nach 5 Min. Aufenthalt
+                .put("pendingExitAt", exitAt)
+            // Fahrt simulieren: 25 Min. vorher an einem anderen Ort losgefahren.
+            val other = Store.orte(context).firstOrNull { it.id != ort.id }
+            state.put("fahrtVonAt", enterAt - 25 * 60 * 1000L)
+            state.put(
+                "fahrtVonOrt",
+                other?.let { displayName(it) } ?: "Zuhause (Test)"
             )
-        val state = JSONObject()
-        val vorschlag = buildVorschlag(context, ort, now - 60 * 60 * 1000L, now, state)
-        if (ort.id == "test") vorschlag.put("ortName", "Test-Ereignis")
-        Store.enqueue(context, vorschlag)
-        Store.setLastEvent(
-            context,
-            "Test-Ereignis erstellt: ${vorschlag.optString("from")}–${vorschlag.optString("to")} Uhr"
-        )
-        return flushQueue(context)
+            Store.saveState(context, ort.id, state)
+            Store.setLastEvent(
+                context,
+                "Test: Ankunft ${timeOf(enterAt)} Uhr, Abfahrt ${timeOf(exitAt)} Uhr " +
+                    "an ${displayName(ort)} simuliert"
+            )
+            val vorschlag = finalize(context, ort.id, test = true)
+                ?: return "Test fehlgeschlagen: Vorschlag konnte nicht erstellt werden."
+            val queueStatus = if (Store.queueSize(context) == 0) {
+                "Vorschlag wurde gesendet."
+            } else {
+                flushQueue(context)
+            }
+            return "Test fertig: Ankunft ${vorschlag.optString("from")} Uhr, " +
+                "Abfahrt ${vorschlag.optString("to")} Uhr an ${displayName(ort)} simuliert. " +
+                "$queueStatus Schau jetzt im Baustellenplaner unter " +
+                "Zeiterfassung → Vorschläge nach. Dort kannst du den Test verwerfen."
+        } finally {
+            // Echte Erfassung darf durch den Test nicht verändert werden.
+            Store.restoreStateRaw(context, ort.id, savedState)
+            Store.restoreLastExitRaw(context, savedLastExit)
+        }
+    }
+
+    /** Alter Test ohne Ort: erste Baustelle nehmen, sonst ersten Ort. */
+    fun createTestVorschlag(context: Context): String {
+        val ort = Store.orte(context).firstOrNull { it.typ == "baustelle" }
+            ?: Store.orte(context).firstOrNull()
+            ?: return "Bitte zuerst einen Ort setzen („Ich bin hier“), " +
+                "dann kann der Test Ankunft und Abfahrt simulieren."
+        return simulateArrivalDeparture(context, ort)
     }
 
     // ---- Alarm für die Finalisierungs-Prüfung ----

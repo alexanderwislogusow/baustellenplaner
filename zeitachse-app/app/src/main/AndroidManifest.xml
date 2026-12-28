@@ -10,6 +10,10 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Geofences nach Neustart / App-Update neu registrieren -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Selbst-Update wie FamilyGuard: Download + Installation -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <application
         android:allowBackup="false"
@@ -30,14 +34,34 @@
             </intent-filter>
         </activity>
 
+        <!-- Play Services: Version + interne Activity (sonst Geofence-Fehler) -->
+        <meta-data
+            android:name="com.google.android.gms.version"
+            android:value="@integer/google_play_services_version" />
+
+        <activity
+            android:name="com.google.android.gms.common.api.GoogleApiActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <!-- Wird nur über den PendingIntent der Play Services ausgelöst -->
         <receiver
             android:name=".GeofenceReceiver"
             android:exported="false" />
 
+        <!-- Schaltet die Erfassung zu Arbeitszeit-Start/-Ende um -->
+        <receiver
+            android:name=".ScheduleReceiver"
+            android:exported="false" />
+
         <!-- Finalisiert einen EXIT nach der Zusammenführungs-Frist -->
         <receiver
             android:name=".FinalizeReceiver"
+            android:exported="false" />
+
+        <!-- Rückmeldung der Update-Installation -->
+        <receiver
+            android:name=".InstallReceiver"
             android:exported="false" />
 
         <receiver

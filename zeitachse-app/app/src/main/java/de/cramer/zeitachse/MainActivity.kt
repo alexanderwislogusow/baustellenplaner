@@ -10,6 +10,7 @@ import android.provider.Settings
 import android.app.TimePickerDialog
 import android.widget.Button
 import android.widget.CheckBox
+import android.widget.ProgressBar
 import android.widget.EditText
 import android.widget.Switch
 import android.widget.TextView
@@ -43,6 +44,10 @@ class MainActivity : Activity() {
     private lateinit var dayCheckBoxes: List<CheckBox>
     private var updatingSwitch = false
     private var updatingSchedule = false
+    private lateinit var updateStatusText: TextView
+    private lateinit var updateProgress: ProgressBar
+    private lateinit var updateButton: Button
+    private var updateRunning = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -66,6 +71,14 @@ class MainActivity : Activity() {
         hereButton.setOnClickListener { onHereClicked() }
         permissionButton.setOnClickListener { onPermissionClicked() }
         testButton.setOnClickListener { onTestClicked() }
+
+        updateStatusText = findViewById(R.id.updateStatusText)
+        updateProgress = findViewById(R.id.updateProgress)
+        updateButton = findViewById(R.id.updateButton)
+        updateButton.setOnClickListener { checkUpdate(manual = true) }
+        updateStatusText.text =
+            "Version ${Updater.currentVersionName(this)}. " +
+                "Die App prüft beim Start automatisch auf neue Versionen."
 
         pauseSwitch.setOnCheckedChangeListener { _, isChecked ->
             if (updatingSwitch) return@setOnCheckedChangeListener
@@ -125,6 +138,64 @@ class MainActivity : Activity() {
                 // Still bleiben, Status zeigt den Stand.
             }
             runOnUiThread { refreshStatus() }
+        }
+        // Automatisch auf Update prüfen (still, wenn nichts Neues da ist).
+        checkUpdate(manual = false)
+    }
+
+    /** Update prüfen, bei neuer Version mit Fortschritt laden und installieren. */
+    private fun checkUpdate(manual: Boolean) {
+        if (updateRunning) return
+        if (!packageManager.canRequestPackageInstalls()) {
+            if (manual) {
+                AlertDialog.Builder(this)
+                    .setTitle("Installation erlauben")
+                    .setMessage(
+                        "Damit die App sich selbst aktualisieren kann, bitte " +
+                            "„Apps aus dieser Quelle installieren“ für die " +
+                            "Zeitachse Begleit-App erlauben."
+                    )
+                    .setPositiveButton("Einstellungen öffnen") { _, _ ->
+                        try {
+                            startActivity(
+                                Intent(
+                                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                    Uri.parse("package:$packageName")
+                                )
+                            )
+                        } catch (e: Exception) {
+                            openAppSettings()
+                        }
+                    }
+                    .setNegativeButton("Abbrechen", null)
+                    .show()
+            }
+            return
+        }
+        updateRunning = true
+        updateButton.isEnabled = false
+        executor.execute {
+            val message = try {
+                Updater.checkAndInstall(applicationContext) { text, pct ->
+                    runOnUiThread {
+                        updateStatusText.text = text
+                        if (pct >= 0) {
+                            updateProgress.visibility = android.view.View.VISIBLE
+                            updateProgress.progress = pct
+                        }
+                    }
+                }
+            } catch (e: Throwable) {
+                e.message ?: "Update-Prüfung fehlgeschlagen."
+            }
+            runOnUiThread {
+                updateRunning = false
+                updateButton.isEnabled = true
+                updateProgress.visibility = android.view.View.GONE
+                updateStatusText.text =
+                    "Version ${Updater.currentVersionName(this)}. $message"
+                if (manual) toast(message)
+            }
         }
     }
 
@@ -345,15 +416,10 @@ class MainActivity : Activity() {
         val labels = orte.map {
             "${SuggestionEngine.displayName(it)} (${it.typ})"
         }.toTypedArray()
+        // Kein setMessage zusammen mit setItems: Android zeigt dann nur
+        // den Text und blendet die Ort-Liste aus (Bug in 1.5).
         AlertDialog.Builder(this)
-            .setTitle("🧪 Test: Ankunft/Abfahrt simulieren")
-            .setMessage(
-                "Du musst dafür nicht aus dem Haus. Die App tut so, als wärst " +
-                    "du vor gut einer Stunde an diesem Ort angekommen und vor " +
-                    "16 Minuten wieder gegangen. Daraus entsteht sofort ein " +
-                    "Zeitvorschlag im Baustellenplaner (Zeiterfassung → " +
-                    "Vorschläge), den du dort verwerfen kannst.\n\nWelcher Ort?"
-            )
+            .setTitle("🧪 Test: Welcher Ort?")
             .setItems(labels) { _, which ->
                 val ort = orte[which]
                 runTask {

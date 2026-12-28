@@ -47,6 +47,19 @@ eingeschränkt“**. Außerdem die App nicht per „Alle schließen“ wegwische
 wenn du es vermeiden kannst (Geofences laufen zwar über die Play Services,
 aber ein Force-Stop beendet alles bis zum nächsten Öffnen).
 
+## Arbeitszeiten (Akku sparen, ab 1.4)
+
+- Unter **„Arbeitszeiten (Akku sparen)“** Wochentage (Mo–So) und
+  Start-/Endzeit einstellen, Standard **Mo–So, 06:45–16:45 Uhr**.
+- Nur in diesen Zeiten sind Geofences aktiv; außerhalb werden sie entfernt
+  und ein Alarm schaltet zum nächsten Start automatisch wieder an
+  (inexakter Alarm, kleine Verzögerung durch Doze möglich).
+- **Endzeit mit Puffer wählen** (z. B. 30 Min. nach Feierabend): Wer zum
+  Ende noch an einem Ort ist, bekommt die Abfahrt auf die Endzeit gesetzt,
+  damit der Vorschlag nicht verloren geht.
+- Der **Test-Knopf** („Ankunft/Abfahrt simulieren“) geht jederzeit, auch
+  außerhalb der Arbeitszeiten und ohne das Haus zu verlassen.
+
 ## So läuft die Erfassung
 
 - **Ankunft (ENTER)** wird gemerkt, zählt aber erst, wenn du **5 Minuten**
@@ -113,3 +126,21 @@ gradle wrapper --gradle-version 8.7
 
 Normalerweise reicht der GitHub-Actions-Workflow
 `.github/workflows/zeitachse-apk.yml` (Debug-APK als Artifact).
+
+## Automatische Updates (ab 1.7)
+
+Die App prüft beim Start selbst auf neue Versionen und lädt sie mit
+Fortschrittsanzeige herunter; die Installation wird per Dialog oder
+Benachrichtigung bestätigt. Einmalig muss „Apps aus dieser Quelle
+installieren“ für die Begleit-App erlaubt werden (die App führt dorthin).
+Manuell geht es jederzeit über **„Update prüfen“** in der App.
+
+Technik wie FamilyGuard 0.2.122: `zeitachse-latest.json` im Repo-Root
+zeigt auf eine eigene Datei je Version (`zeitachse-<versionCode>.apk.b64`,
+Base64-Text, weil über den GitHub-Connector nur Text gepusht werden kann).
+Die App dekodiert beim Download und prüft Größe + SHA-256. Keine Sperre
+nach Download-Fehler – gesperrt wird erst, wenn die Version an Android
+übergeben wurde. Für eine neue Version: APK bauen, als
+`zeitachse-<code>.apk.b64` ablegen, `zeitachse-latest.json` aktualisieren,
+beides plus Quellcode pushen. Geräte auf 1.6 oder älter brauchen 1.7
+einmal manuell, erst danach greift das automatische Update.

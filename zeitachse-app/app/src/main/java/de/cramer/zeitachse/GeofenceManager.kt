@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
-import androidx.core.content.ContextCompat
 import com.google.android.gms.location.Geofence
 import com.google.android.gms.location.GeofencingRequest
 import com.google.android.gms.location.LocationServices
@@ -28,21 +27,18 @@ object GeofenceManager {
     private const val MAX_ORTE = 100
 
     fun hasFineLocation(context: Context): Boolean =
-        ContextCompat.checkSelfPermission(
-            context, Manifest.permission.ACCESS_FINE_LOCATION
-        ) == PackageManager.PERMISSION_GRANTED
+        context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
 
     fun hasBackgroundLocation(context: Context): Boolean =
         Build.VERSION.SDK_INT < 29 ||
-            ContextCompat.checkSelfPermission(
-                context, Manifest.permission.ACCESS_BACKGROUND_LOCATION
-            ) == PackageManager.PERMISSION_GRANTED
+            context.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) ==
+                PackageManager.PERMISSION_GRANTED
 
     fun hasNotificationPermission(context: Context): Boolean =
         Build.VERSION.SDK_INT < 33 ||
-            ContextCompat.checkSelfPermission(
-                context, Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
 
     private fun pendingIntent(context: Context): PendingIntent {
         val intent = Intent(context, GeofenceReceiver::class.java)
@@ -77,6 +73,17 @@ object GeofenceManager {
         if (!Store.isEnabled(appContext)) {
             removeBlocking(appContext)
             return "Zeitachse ist pausiert – keine Geofences aktiv."
+        }
+        // Arbeitszeiten: außerhalb keine Geofences (Akku sparen),
+        // Alarm schaltet zum nächsten Start automatisch wieder an.
+        WorkSchedule.scheduleNextAlarm(appContext)
+        if (!WorkSchedule.isActiveNow(appContext)) {
+            WorkSchedule.lastWindowEnd(appContext)?.let { end ->
+                SuggestionEngine.closeOpenStays(appContext, end)
+            }
+            removeBlocking(appContext)
+            return "Außerhalb der Arbeitszeiten – Erfassung aus (Akku sparen). " +
+                WorkSchedule.statusText(appContext)
         }
         val orte = Store.orte(appContext).take(MAX_ORTE)
         if (orte.isEmpty()) {

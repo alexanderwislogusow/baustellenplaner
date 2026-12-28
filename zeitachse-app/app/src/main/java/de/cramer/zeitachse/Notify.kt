@@ -8,9 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
+import android.app.Notification
 
 /** Dezente Benachrichtigungen bei bestätigter Ankunft und neuem Zeitvorschlag. */
 object Notify {
@@ -20,9 +18,8 @@ object Notify {
     fun show(context: Context, title: String, text: String) {
         val appContext = context.applicationContext
         if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(
-                appContext, Manifest.permission.POST_NOTIFICATIONS
-            ) != PackageManager.PERMISSION_GRANTED
+            appContext.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED
         ) {
             return
         }
@@ -46,18 +43,16 @@ object Notify {
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
+        val notification = Notification.Builder(appContext, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_map)
             .setContentTitle(title)
             .setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setStyle(Notification.BigTextStyle().bigText(text))
             .setContentIntent(openIntent)
             .setAutoCancel(true)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .build()
         try {
-            NotificationManagerCompat.from(appContext)
-                .notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), notification)
+            manager.notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), notification)
         } catch (e: SecurityException) {
             // Ohne Benachrichtigungs-Berechtigung einfach still bleiben.
         }
