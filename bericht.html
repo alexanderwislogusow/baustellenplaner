@@ -84,7 +84,7 @@ const logV=(pid,k,room,t)=>{if(!me||!pid)return;setDoc(doc(collection(db,'projec
 function applyTheme(){const v=lg('theme')||'auto';const dark=v==='dark'||(v==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);const r=document.documentElement;r.setAttribute('data-theme',dark?'dark':'light');const hex=lg('accent')||'#c61a1a';const hn=parseInt(hex.replace('#',''),16)||0;r.style.setProperty('--pri',dark?'rgb('+[(hn>>16)&255,(hn>>8)&255,hn&255].map(v=>Math.round(v*.55+255*.45)).join(',')+')':hex);r.style.setProperty('--acc',hex);const n=parseInt(hex.replace('#',''),16)||0;r.style.setProperty('--pri2','rgba('+((n>>16)&255)+','+((n>>8)&255)+','+(n&255)+','+(dark?.22:.12)+')');const m=document.querySelector('meta[name=theme-color]');if(m)m.content=dark?'#1d1d1d':'#ffffff'}
 
 let me=null,authReady=false,myUser=null,settings={},projects=[],rowsZ=[],rowsB=[],rowsF=[],rowsR=[],projMode=null,allDenied=null,deniedRole=null,msg='',subKey='',zaKey='';
-const ZA={orte:[],vor:[],err:'',edits:{},form:{name:'',typ:'baustelle',radius:'150',lat:'',lng:'',proj:''}};
+const ZA={orte:[],vor:[],err:'',edits:{},mergeSel:{},form:{name:'',typ:'baustelle',radius:'150',lat:'',lng:'',proj:''}};
 const unsub={};
 const S={tab:['bericht','fotos','archiv'].includes((location.hash||'').replace('#',''))?location.hash.replace('#',''):'zeit',form:null,edit:null,modal:null,lbId:null,filter:'Alle',pick:null,pickCat:null,proj:lg('berichtProj')||''};
 const role=()=>myUser?(myUser.role||'neu'):null;
@@ -144,7 +144,9 @@ function zaVorNorm(v){const fm=+zaPick(v,['fahrtMin','fahrtMinuten','fahrtDauer'
   ort:String(zaPick(v,['ortName','ort','name','placeName'])||''),
   typ:String(zaPick(v,['typ','type'])||''),
   projectId:String(zaPick(v,['projectId','projektId','proj'])||''),
-  projectName:String(zaPick(v,['projectName','projektName'])||'')}}
+  projectName:String(zaPick(v,['projectName','projektName'])||''),
+  zusammenMit:String(zaPick(v,['zusammenMit'])||''),
+  zusammengefuehrt:Array.isArray(v.zusammengefuehrt)?v.zusammengefuehrt:[]}}
 function zaSub(){const key=me&&role()==='admin'?me.uid:'';if(key===zaKey)return;zaKey=key;
  ['zaO','zaV'].forEach(k=>{if(unsub[k]){unsub[k]();unsub[k]=null}});ZA.orte=[];ZA.vor=[];ZA.err='';
  if(!key)return;
@@ -157,7 +159,7 @@ function zaHtml(){if(role()!=='admin')return'';
  const f=ZA.form;
  if(f.proj!==S.proj){f.proj=S.proj;f.lat='';f.lng='';f.name=f.typ==='baustelle'?pn(S.proj):ZA_TYP[f.typ]}
  let h=`<div class='sec'><span>Zeitachse (Test, nur für dich)</span></div><div class='card'>`;
- h+=`<div class='mut'>Die Begleit-App erkennt, wann du an einer Baustelle ankommst und wieder gehst, und legt hier Vorschläge ab. Übernehmen musst du sie selbst – nichts wird automatisch eingetragen. Die Pause steht im Vorschlag auf 0 und wird von dir manuell eingetragen. Werkstatt-Zeit (Laden/Abladen) kommt als eigener Vorschlag dazu und zählt zur Baustelle: davor bzw. dazwischen zur nächsten, danach zur vorherigen Baustelle. Die Fahrt dazwischen steht nur als Info dabei und zählt nicht automatisch als Arbeitszeit.</div>`;
+ h+=`<div class='mut'>Die Begleit-App erkennt, wann du an einer Baustelle ankommst und wieder gehst, und legt hier Vorschläge ab. Übernehmen musst du sie selbst – nichts wird automatisch eingetragen. Die Pause steht im Vorschlag auf 0 und wird von dir manuell eingetragen. Werkstatt-Zeit (Laden/Abladen) kommt als eigener Vorschlag dazu und zählt zur Baustelle: davor bzw. dazwischen zur nächsten, danach zur vorherigen Baustelle. Die Fahrt dazwischen steht nur als Info dabei und zählt nicht automatisch als Arbeitszeit. Passt die Zuordnung nicht, kannst du einen Werkstatt-Vorschlag unten mit „Zusammenführen“ selbst auf die Baustelle legen, zu der er gehören soll.</div>`;
  h+=`<div class='mut' style='margin-top:8px'><b>Einrichten:</b> Begleit-App installieren, dort mit gleicher E-Mail und Passwort anmelden, Standort „Immer zulassen“ erlauben – fertig. Baustellen legt die Begleit-App automatisch aus der Adresse im Projektnamen an (z. B. „Hooverstraße 17“) – „Ich bin hier“ brauchst du nur noch zur Korrektur oder für Werkstatt/Zuhause.</div>`;
  if(ZA.err)h+=`<div class='mut' style='margin-top:10px'><b>${esc(ZA.err)}</b></div>`;
  h+=`<div class='sec' style='margin-top:18px'><span>Ort setzen</span></div>`;
@@ -170,18 +172,30 @@ function zaHtml(){if(role()!=='admin')return'';
  h+=orte.length?orte.map(o=>`<div class='er'><div><b>${esc(o.name||ZA_TYP[o.typ]||'Ort')}</b><div class='mut'>${esc(ZA_TYP[o.typ]||o.typ||'')}${o.projectName?' · '+esc(o.projectName):''} · Radius ${esc(o.radius)} m · ${esc((+o.lat).toFixed(5))}, ${esc((+o.lng).toFixed(5))}</div></div><button class='ib' data-a='zaDelOrt' data-id='${esc(o.id)}' aria-label='Ort löschen'>${ic('trash',18)}</button></div>`).join('')
   :`<div class='mut'>Noch keine Orte. Stell dich auf die Baustelle, tippe „Ich bin hier“ und speichere den Ort.</div>`;
  h+=`</div>`;
- h+=`<div class='sec'><span>Vorschläge (${ZA.vor.length})</span></div>`;
- if(!ZA.vor.length)h+=`<div class='card'><div class='mut'>Keine offenen Vorschläge. Sobald die Begleit-App einen Arbeitstag erkennt, steht er hier zum Prüfen.</div></div>`;
- else h+=ZA.vor.map(v=>{const n=zaVorNorm(v),ed=ZA.edits[v.id]||{};
+ const offen=ZA.vor.filter(v=>!zaVorNorm(v).zusammenMit);
+ h+=`<div class='sec'><span>Vorschläge (${offen.length})</span></div>`;
+ if(!offen.length)h+=`<div class='card'><div class='mut'>Keine offenen Vorschläge. Sobald die Begleit-App einen Arbeitstag erkennt, steht er hier zum Prüfen.</div></div>`;
+ else h+=offen.map(v=>{const n=zaVorNorm(v),ed=ZA.edits[v.id]||{};
   const val=(k,d)=>ed[k]!=null?ed[k]:d;
   const titel=n.ort||n.projectName||(n.projectId?pn(n.projectId):'')||ZA_TYP[n.typ]||'Vorschlag';
   const fahrt=(n.fahrtVon||n.fahrtBis)?`Fahrt ${esc(n.fahrtVon||'?')}–${esc(n.fahrtBis||'?')} Uhr${n.fahrtMin?' · '+esc(n.fahrtMin)+' Min':''}`:(n.fahrtMin?'Fahrt '+esc(n.fahrtMin)+' Min':'');
   const werk=n.typ==='werkstatt'?`Werkstatt (Laden/Abladen)${n.werkstattMin?' · '+esc(n.werkstattMin)+' Min':''} · zählt zu ${n.werkstattZuordnung==='vorherige-baustelle'?'der vorherigen Baustelle (Abladen nach der Baustelle)':'dieser Baustelle (Laden vor der Baustelle)'}${n.projectName?' „'+esc(n.projectName)+'“':''}`:'';
   const inp=(k,label,type,d,extra)=>`<div><label>${label}</label><input type='${type}' data-za-id='${esc(v.id)}' data-za-f='${k}' value='${esc(val(k,d))}' ${extra||''}></div>`;
-  return `<div class='card'><b>${esc(titel)}</b>${n.projectName&&n.ort?`<div class='mut'>Projekt: ${esc(n.projectName)}</div>`:''}${werk?`<div class='mut'>${werk}</div>`:''}${fahrt?`<div class='mut'>${fahrt}</div>`:''}<div class='g2'>${inp('date','Datum','date',n.date)}${inp('pause','Pause (Min, manuell)','number',n.pause,"min='0' step='5' inputmode='numeric'")}${inp('from','Von','time',n.from)}${inp('to','Bis','time',n.to)}</div>`
+  const merged=n.zusammengefuehrt.map(m=>`<div class='er'><div><b>Werkstatt ${esc(m.from||'?')}–${esc(m.to||'?')} Uhr</b><div class='mut'>${esc(fmtD(m.date||n.date))}${m.werkstattMin?' · '+esc(m.werkstattMin)+' Min':''} · wird beim Übernehmen mit zu dieser Baustelle gerechnet (Fahrt zählt nicht mit)</div></div><button class='btn' data-a='zaUnmerge' data-id='${esc(v.id)}' data-w='${esc(m.id)}'>Wieder trennen</button></div>`).join('');
+  let merge='';
+  if(n.typ==='werkstatt'){
+   const ziele=offen.filter(x=>x.id!==v.id).map(x=>({x,nx:zaVorNorm(x)})).filter(o=>o.nx.typ!=='werkstatt'&&o.nx.typ!=='zuhause'&&o.nx.projectId)
+    .sort((a,b)=>((b.nx.date===n.date)-(a.nx.date===n.date))||String(b.nx.date).localeCompare(String(a.nx.date)));
+   const auto=ziele.find(o=>o.nx.date===n.date&&o.nx.projectId===n.projectId);
+   const sel=ZA.mergeSel[v.id]||(auto?'vor:'+auto.x.id:(n.projectId?'proj:'+n.projectId:''));
+   const optZ=ziele.map(o=>`<option value='vor:${esc(o.x.id)}' ${sel==='vor:'+o.x.id?'selected':''}>${esc(o.nx.projectName||pn(o.nx.projectId))} · ${esc(fmtD(o.nx.date))} ${esc(o.nx.from)}–${esc(o.nx.to)} Uhr</option>`).join('');
+   const optP=projects.map(pr=>`<option value='proj:${esc(pr.id)}' ${sel==='proj:'+pr.id?'selected':''}>${esc(pr.name)}</option>`).join('');
+   merge=`<label style='margin-top:14px'>Zusammenführen mit Baustelle</label><select data-za-merge-id='${esc(v.id)}'><option value=''>Baustelle wählen …</option>${optZ?`<optgroup label='Offene Baustellen-Vorschläge'>${optZ}</optgroup>`:''}<optgroup label='Alle Baustellen'>${optP}</optgroup></select><button class='btn' style='width:100%;margin-top:10px;padding:14px' data-a='zaMerge' data-id='${esc(v.id)}'>🔗 Mit dieser Baustelle zusammenführen</button><div class='mut' style='margin-top:6px'>Die Werkstatt-Zeit wird dann zu dieser Baustelle gerechnet. Wählst du einen offenen Baustellen-Vorschlag, verschwindet die Werkstatt als eigener Vorschlag und steht bei dieser Baustelle dabei – übernommen wird beides zusammen, die Fahrt dazwischen zählt nicht als Arbeitszeit.</div>`;
+  }
+  return `<div class='card'><b>${esc(titel)}</b>${n.projectName&&n.ort?`<div class='mut'>Projekt: ${esc(n.projectName)}</div>`:''}${werk?`<div class='mut'>${werk}</div>`:''}${fahrt?`<div class='mut'>${fahrt}</div>`:''}<div class='g2'>${inp('date','Datum','date',n.date)}${inp('pause','Pause (Min, manuell)','number',n.pause,"min='0' step='5' inputmode='numeric'")}${inp('from','Von','time',n.from)}${inp('to','Bis','time',n.to)}</div>${merged}`
    +(n.projectId?`<div class='rw' style='margin-top:12px'><button class='btn p big' data-a='zaAccept' data-id='${esc(v.id)}'>${ic('check')} Übernehmen</button><button class='btn big' data-a='zaReject' data-id='${esc(v.id)}'>Verwerfen</button></div>`
-    :`<div class='mut' style='margin-top:10px'>Ohne Projekt kann der Vorschlag nicht als Arbeitszeit übernommen werden.</div><button class='btn' style='width:100%;margin-top:10px;padding:14px' data-a='zaReject' data-id='${esc(v.id)}'>Verwerfen</button>`)
-   +`</div>`}).join('');
+    :`<div class='mut' style='margin-top:10px'>Ohne Projekt kann der Vorschlag nicht als Arbeitszeit übernommen werden – unten eine Baustelle wählen und zusammenführen, dann geht es.</div><button class='btn' style='width:100%;margin-top:10px;padding:14px' data-a='zaReject' data-id='${esc(v.id)}'>Verwerfen</button>`)
+   +merge+`</div>`}).join('');
  return h}
 function zeitHtml(){
  const run=getRun();const ed=S.edit?rowsZ.find(e=>e.id===S.edit):null;
@@ -253,7 +267,8 @@ const zaField=e=>{const t=e.target;if(!t.dataset)return;
  if(t.dataset.zaf){const prev=ZA.form[t.dataset.zaf];ZA.form[t.dataset.zaf]=t.value;
   if(t.dataset.zaf==='typ'&&prev!==t.value){if(t.value!=='baustelle'&&(!ZA.form.name||ZA.form.name===pn(S.proj)))ZA.form.name=ZA_TYP[t.value];
    if(t.value==='baustelle'&&(!ZA.form.name||ZA.form.name==='Werkstatt'||ZA.form.name==='Zuhause'))ZA.form.name=pn(S.proj);render()}}
- if(t.dataset.zaId&&t.dataset.zaF){(ZA.edits[t.dataset.zaId]=ZA.edits[t.dataset.zaId]||{})[t.dataset.zaF]=t.value}};
+ if(t.dataset.zaId&&t.dataset.zaF){(ZA.edits[t.dataset.zaId]=ZA.edits[t.dataset.zaId]||{})[t.dataset.zaF]=t.value}
+ if(t.dataset.zaMergeId){ZA.mergeSel[t.dataset.zaMergeId]=t.value}};
 document.addEventListener('input',zaField);document.addEventListener('change',zaField);
 document.addEventListener('change',e=>{const t=e.target;if(t.id==='projSel'){S.proj=t.value;ls('berichtProj',S.proj);S.edit=null;subData();render()}if(t.id==='roomSel'){L.room=t.value}});
 
@@ -299,10 +314,51 @@ const ACT={goHome:()=>{location.href='index.html'},goto(a){location.href='index.
   const note='Zeitachse'+(n.typ==='werkstatt'?' · Werkstatt (Laden/Abladen)'+(n.werkstattMin?' '+n.werkstattMin+' Min':''):'')+(n.fahrtMin?' · Fahrt '+n.fahrtMin+' Min':'');
   const b=writeBatch(db);
   b.set(doc(collection(db,'projects',n.projectId,'zeiten')),{uid:me.uid,name:myName(),date,from,to,pause,note,createdAt:Date.now(),quelle:'zeitachse'});
+  let inkl=0;
+  n.zusammengefuehrt.forEach(m=>{if(!m||!/^\d{4}-\d{2}-\d{2}$/.test(m.date||'')||!/^\d{2}:\d{2}$/.test(m.from||'')||!/^\d{2}:\d{2}$/.test(m.to||''))return;
+   inkl++;
+   b.set(doc(collection(db,'projects',n.projectId,'zeiten')),{uid:me.uid,name:myName(),date:m.date,from:m.from,to:m.to,pause:Math.max(0,parseInt(m.pause,10)||0),note:'Zeitachse · Werkstatt (Laden/Abladen)'+(m.werkstattMin?' '+m.werkstattMin+' Min':'')+' · zusammen mit dieser Baustelle übernommen',createdAt:Date.now(),quelle:'zeitachse'});
+   if(m.id)b.update(doc(db,'zeitachseVorschlaege',m.id),{status:'bestaetigt',updatedAt:Date.now()})});
   b.update(doc(db,'zeitachseVorschlaege',v.id),{status:'bestaetigt',updatedAt:Date.now()});
-  b.commit().then(()=>{delete ZA.edits[v.id];toast('Zeit übernommen')}).catch(fail)},
- zaReject(a){updateDoc(doc(db,'zeitachseVorschlaege',a.dataset.id),{status:'verworfen',updatedAt:Date.now()})
-  .then(()=>{delete ZA.edits[a.dataset.id];toast('Vorschlag verworfen')}).catch(fail)},
+  b.commit().then(()=>{delete ZA.edits[v.id];toast(inkl?'Zeit übernommen (inkl. Werkstatt)':'Zeit übernommen')}).catch(fail)},
+ zaReject(a){const v=ZA.vor.find(x=>x.id===a.dataset.id);const merged=v?zaVorNorm(v).zusammengefuehrt:[];
+  if(!merged.length){updateDoc(doc(db,'zeitachseVorschlaege',a.dataset.id),{status:'verworfen',updatedAt:Date.now()})
+   .then(()=>{delete ZA.edits[a.dataset.id];toast('Vorschlag verworfen')}).catch(fail);return}
+  const b=writeBatch(db);
+  b.update(doc(db,'zeitachseVorschlaege',a.dataset.id),{status:'verworfen',zusammengefuehrt:[],updatedAt:Date.now()});
+  merged.forEach(m=>{if(m&&m.id)b.update(doc(db,'zeitachseVorschlaege',m.id),{zusammenMit:'',updatedAt:Date.now()})});
+  b.commit().then(()=>{delete ZA.edits[a.dataset.id];toast('Vorschlag verworfen – Werkstatt steht wieder einzeln da')}).catch(fail)},
+ zaMerge(a){const v=ZA.vor.find(x=>x.id===a.dataset.id);if(!v)return;const n=zaVorNorm(v),ed=ZA.edits[v.id]||{};
+  const selEl=document.querySelector("select[data-za-merge-id='"+CSS.escape(v.id)+"']");
+  const sel=(selEl&&selEl.value)||ZA.mergeSel[v.id]||'';
+  if(!sel){toast('Bitte zuerst eine Baustelle wählen');return}
+  const date=ed.date||n.date,from=ed.from||n.from,to=ed.to||n.to;
+  const pause=ed.pause!=null&&ed.pause!==''?Math.max(0,parseInt(ed.pause,10)||0):n.pause;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^\d{2}:\d{2}$/.test(from)||!/^\d{2}:\d{2}$/.test(to)){toast('Bitte Datum, Von und Bis der Werkstatt prüfen');return}
+  if(sel.startsWith('proj:')){const pid=sel.slice(5);const pr=projects.find(x=>x.id===pid);
+   if(!pr){toast('Baustelle nicht gefunden');return}
+   updateDoc(doc(db,'zeitachseVorschlaege',v.id),{projectId:pid,projectName:pr.name,werkstattZuordnung:'manuell',date,from,to,pause,updatedAt:Date.now()})
+    .then(()=>{delete ZA.edits[v.id];toast('Werkstatt zählt jetzt zu „'+pr.name+'“ – Vorschlag noch übernehmen')}).catch(fail);return}
+  if(!sel.startsWith('vor:')){toast('Bitte eine Baustelle wählen');return}
+  const ziel=ZA.vor.find(x=>x.id===sel.slice(4));
+  if(!ziel||ziel.id===v.id){toast('Baustellen-Vorschlag nicht gefunden');return}
+  const zn=zaVorNorm(ziel);
+  if(zn.zusammenMit){toast('Dieser Vorschlag ist schon zusammengeführt');return}
+  if(!zn.projectId){toast('Dieser Vorschlag hat kein Projekt');return}
+  if(zn.zusammengefuehrt.some(m=>m&&m.id===v.id)){toast('Schon mit dieser Baustelle zusammengeführt');return}
+  const werkstattMin=n.werkstattMin||Math.max(0,dur(from,to,0));
+  const eintrag={id:v.id,date,from,to,pause,werkstattMin};
+  const b=writeBatch(db);
+  b.update(doc(db,'zeitachseVorschlaege',ziel.id),{zusammengefuehrt:zn.zusammengefuehrt.concat([eintrag]),updatedAt:Date.now()});
+  b.update(doc(db,'zeitachseVorschlaege',v.id),{zusammenMit:ziel.id,projectId:zn.projectId,projectName:zn.projectName||pn(zn.projectId),werkstattZuordnung:'manuell',date,from,to,pause,updatedAt:Date.now()});
+  b.commit().then(()=>{delete ZA.edits[v.id];delete ZA.mergeSel[v.id];toast('Werkstatt mit „'+(zn.projectName||pn(zn.projectId))+'“ zusammengeführt')}).catch(fail)},
+ zaUnmerge(a){const ziel=ZA.vor.find(x=>x.id===a.dataset.id);if(!ziel)return;const zn=zaVorNorm(ziel);
+  const rest=zn.zusammengefuehrt.filter(m=>!(m&&m.id===a.dataset.w));
+  if(rest.length===zn.zusammengefuehrt.length)return;
+  const b=writeBatch(db);
+  b.update(doc(db,'zeitachseVorschlaege',ziel.id),{zusammengefuehrt:rest,updatedAt:Date.now()});
+  b.update(doc(db,'zeitachseVorschlaege',a.dataset.w),{zusammenMit:'',updatedAt:Date.now()});
+  b.commit().then(()=>toast('Werkstatt wieder getrennt')).catch(fail)},
 
  printZeit(){printZeit()},
  setCat(a){L.cat=a.dataset.c;render()},
