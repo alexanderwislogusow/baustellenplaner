@@ -18,12 +18,17 @@ data class Ort(
     val typ: String, // "baustelle" | "werkstatt" | "zuhause"
     val lat: Double,
     val lng: Double,
-    val radius: Double
+    val radius: Double,
+    // Nur lokal für die Prüfliste (kein Firestore-Feld, keine neue Regel nötig):
+    val adresse: String = "",
+    val gefundeneAdresse: String = "",
+    val quelle: String = ""
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("uid", uid).put("projectId", projectId)
         .put("projectName", projectName).put("name", name).put("typ", typ)
         .put("lat", lat).put("lng", lng).put("radius", radius)
+        .put("adresse", adresse).put("gefundeneAdresse", gefundeneAdresse).put("quelle", quelle)
 
     companion object {
         fun fromJson(o: JSONObject): Ort = Ort(
@@ -35,7 +40,10 @@ data class Ort(
             typ = o.optString("typ", "baustelle"),
             lat = o.optDouble("lat", Double.NaN),
             lng = o.optDouble("lng", Double.NaN),
-            radius = o.optDouble("radius", 150.0)
+            radius = o.optDouble("radius", 150.0),
+            adresse = o.optString("adresse"),
+            gefundeneAdresse = o.optString("gefundeneAdresse"),
+            quelle = o.optString("quelle")
         )
     }
 }
@@ -158,6 +166,20 @@ object Store {
 
     fun ortManuellAdresse(context: Context, projectId: String): String =
         prefs(context).getString("ortManuell_$projectId", "") ?: ""
+
+    fun ortGefunden(context: Context, key: String): String =
+        prefs(context).getString("ortGefunden_$key", "") ?: ""
+
+    fun setOrtGefunden(context: Context, key: String, adresse: String, quelle: String) {
+        if (key.isEmpty()) return
+        prefs(context).edit()
+            .putString("ortGefunden_$key", adresse)
+            .putString("ortQuelle_$key", quelle)
+            .apply()
+    }
+
+    fun ortQuelle(context: Context, key: String): String =
+        prefs(context).getString("ortQuelle_$key", "") ?: ""
 
     fun setOrtManuell(context: Context, projectId: String) {
         if (projectId.isEmpty()) return

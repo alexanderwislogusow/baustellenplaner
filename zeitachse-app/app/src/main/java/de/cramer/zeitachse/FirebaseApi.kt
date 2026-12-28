@@ -141,7 +141,25 @@ object FirebaseApi {
             )
             // Nur eigene Orte übernehmen, auch wenn die Abfrage schon filtert.
             if (ort.uid == Store.uid(context) && !ort.lat.isNaN() && !ort.lng.isNaN()) {
-                orte.add(ort)
+                val key = ort.projectId.ifEmpty { ort.typ }
+                var gefunden = Store.ortGefunden(context, key)
+                if (gefunden.isEmpty()) {
+                    // Schon gesetzte Orte: Adresse zu den Koordinaten holen,
+                    // damit die Prüfliste zeigt, wo der Pin wirklich sitzt.
+                    gefunden = AddressGeocoder.reverse(context, ort.lat, ort.lng)
+                    if (gefunden.isNotEmpty()) {
+                        Store.setOrtGefunden(
+                            context, key, gefunden, Store.ortQuelle(context, key)
+                        )
+                    }
+                }
+                orte.add(
+                    ort.copy(
+                        adresse = Store.ortAdresse(context, ort.projectId),
+                        gefundeneAdresse = gefunden,
+                        quelle = Store.ortQuelle(context, key)
+                    )
+                )
             }
         }
         return orte.take(100)
@@ -223,12 +241,16 @@ object FirebaseApi {
                 continue
             }
             if (neu + aktualisiert >= 30) break
-            val koord = AddressGeocoder.geocode(context, adresse)
-            if (koord == null) {
+            val erg = AddressGeocoder.geocodeErgebnis(context, adresse)
+            if (erg == null) {
                 nichtGefunden++
                 continue
             }
-            saveOrt(context, "baustelle", pid, pname, pname, koord.first, koord.second)
+            saveOrt(context, "baustelle", pid, pname, pname, erg.lat, erg.lng)
+            Store.setOrtGefunden(
+                context, pid, erg.gefundeneAdresse,
+                if (kundenAdresse.isNotEmpty()) "Kundenadresse" else "Projektname"
+            )
             if (kundenAdresse.isNotEmpty()) {
                 Store.setOrtAdresse(context, pid, kundenAdresse)
             }

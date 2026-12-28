@@ -18,6 +18,7 @@ import android.widget.CheckBox
 import android.widget.ProgressBar
 import android.widget.EditText
 import android.widget.Switch
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import android.app.Activity
@@ -52,6 +53,7 @@ class MainActivity : Activity() {
     private lateinit var updateStatusText: TextView
     private lateinit var updateProgress: ProgressBar
     private lateinit var updateButton: Button
+    private lateinit var orteList: LinearLayout
     private var updateRunning = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -59,6 +61,7 @@ class MainActivity : Activity() {
         setContentView(R.layout.activity_main)
 
         statusText = findViewById(R.id.statusText)
+        orteList = findViewById(R.id.orteList)
         lastEventText = findViewById(R.id.lastEventText)
         pauseSwitch = findViewById(R.id.pauseSwitch)
         emailInput = findViewById(R.id.emailInput)
@@ -529,6 +532,11 @@ class MainActivity : Activity() {
         runTask {
             FirebaseApi.saveOrt(applicationContext, typ, projectId, projectName, name, lat, lng)
             if (typ == "baustelle") Store.setOrtManuell(applicationContext, projectId)
+            Store.setOrtGefunden(
+                applicationContext, projectId.ifEmpty { typ },
+                AddressGeocoder.reverse(applicationContext, lat, lng),
+                "Ich bin hier (manuell vor Ort)"
+            )
             "Ort „$name“ gesetzt. " + syncOrteAndRegister() +
                 if (!GeofenceManager.hasBackgroundLocation(applicationContext)) {
                     " Bitte noch Standort „Immer zulassen“ erlauben."
@@ -726,12 +734,74 @@ class MainActivity : Activity() {
         }
         statusText.text = listOf(verbunden, orteText, standort, geofences, queueText)
             .joinToString("\n")
+        refreshOrteList(orte)
         val last = Store.lastEvent(this)
         lastEventText.text = "Letztes Ereignis: ${last.ifEmpty { "–" }}"
         updatingSwitch = true
         pauseSwitch.isChecked = Store.isEnabled(this)
         updatingSwitch = false
         if (::scheduleSwitch.isInitialized) refreshScheduleUi()
+    }
+
+
+    /** Prüfliste: Adresse, gefundene Adresse, Koordinaten, Karten-Link. */
+    private fun refreshOrteList(orte: List<Ort>) {
+        if (!::orteList.isInitialized) return
+        orteList.removeAllViews()
+        if (orte.isEmpty()) {
+            orteList.addView(TextView(this).apply {
+                text = "Noch keine Orte. App einmal öffnen (Baustellen werden " +
+                    "aus der Adresse angelegt) oder unten „Ich bin hier“ setzen."
+                textSize = 14f
+                setPadding(24, 24, 24, 24)
+                setBackgroundColor(0xFFFFFFFF.toInt())
+            })
+            return
+        }
+        val sorted = orte.sortedWith(
+            compareBy<Ort> { it.typ }.thenBy { SuggestionEngine.displayName(it) }
+        )
+        for (ort in sorted) {
+            val adresseText = when {
+                ort.adresse.isNotEmpty() -> "Adresse: ${ort.adresse}"
+                ort.typ == "baustelle" -> "Adresse aus Projektname: ${ort.projectName.ifEmpty { ort.name }}"
+                else -> "Manuell vor Ort gesetzt"
+            }
+            val gefundenText = if (ort.gefundeneAdresse.isNotEmpty()) {
+                "\nGefunden: ${ort.gefundeneAdresse}"
+            } else ""
+            val quelleText = if (ort.quelle.isNotEmpty()) " · ${ort.quelle}" else ""
+            val row = TextView(this).apply {
+                text = "📍 ${SuggestionEngine.displayName(ort)} (${ort.typ}$quelleText)\n" +
+                    "$adresseText$gefundenText\n" +
+                    "Koordinaten: ${"%.6f".format(java.util.Locale.US, ort.lat)}, " +
+                    "${"%.6f".format(java.util.Locale.US, ort.lng)} · Radius ${ort.radius.toInt()} m\n" +
+                    "🗺️ Antippen: auf Karte prüfen"
+                textSize = 15f
+                setPadding(24, 24, 24, 24)
+                setBackgroundColor(0xFFFFFFFF.toInt())
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    val uri = Uri.parse(
+                        "https://www.google.com/maps/search/?api=1&query=" +
+                            "${ort.lat},${ort.lng}"
+                    )
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, uri))
+                    } catch (e: Exception) {
+                        toast("Karte konnte nicht geöffnet werden.")
+                    }
+                }
+            }
+            val params = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            params.topMargin = 8
+            row.layoutParams = params
+            orteList.addView(row)
+        }
     }
 
     /** Aufgabe im Hintergrund ausführen, Ergebnis als Toast + Status zeigen. */

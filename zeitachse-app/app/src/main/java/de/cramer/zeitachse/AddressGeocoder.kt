@@ -31,7 +31,13 @@ object AddressGeocoder {
         return hasNumber && street
     }
 
-    fun geocode(context: Context, address: String): Pair<Double, Double>? {
+    /** Ergebnis mit der vom Geocoder gefundenen (formatierten) Adresse. */
+    data class Ergebnis(val lat: Double, val lng: Double, val gefundeneAdresse: String)
+
+    fun geocode(context: Context, address: String): Pair<Double, Double>? =
+        geocodeErgebnis(context, address)?.let { it.lat to it.lng }
+
+    fun geocodeErgebnis(context: Context, address: String): Ergebnis? {
         if (!Geocoder.isPresent()) return null
         val geocoder = Geocoder(context, Locale.GERMANY)
         val hasCity = address.contains(",") ||
@@ -53,13 +59,30 @@ object AddressGeocoder {
                     if (checkDistance &&
                         distanceKm(KA_LAT, KA_LNG, r.latitude, r.longitude) > MAX_KM
                     ) continue
-                    return r.latitude to r.longitude
+                    val gefunden = try {
+                        r.getAddressLine(0) ?: listOfNotNull(
+                            r.thoroughfare?.let { str -> r.subThoroughfare?.let { "$str $it" } ?: str },
+                            listOfNotNull(r.postalCode, r.locality).joinToString(" ").ifEmpty { null }
+                        ).joinToString(", ")
+                    } catch (e: Exception) { "" }
+                    return Ergebnis(r.latitude, r.longitude, gefunden)
                 }
             } catch (e: Exception) {
                 // Nächste Schreibweise versuchen.
             }
         }
         return null
+    }
+
+    /** Koordinaten -> Adresse (für die Prüfliste bei schon gesetzten Orten). */
+    fun reverse(context: Context, lat: Double, lng: Double): String {
+        if (!Geocoder.isPresent()) return ""
+        return try {
+            @Suppress("DEPRECATION")
+            val r = Geocoder(context, Locale.GERMANY)
+                .getFromLocation(lat, lng, 1)?.firstOrNull() ?: return ""
+            r.getAddressLine(0) ?: ""
+        } catch (e: Exception) { "" }
     }
 
     private fun distanceKm(

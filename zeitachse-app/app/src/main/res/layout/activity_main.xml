@@ -76,6 +76,30 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="20dp"
+                android:text="📍 Gefundene Adressen prüfen"
+                android:textColor="@color/text"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Jeder Ort mit eingetragener Adresse, gefundener Adresse und Koordinaten. Eintrag antippen öffnet die Karte – der Pin muss auf der richtigen Baustelle sitzen."
+                android:textColor="@color/text_grau"
+                android:textSize="14sp" />
+
+            <LinearLayout
+                android:id="@+id/orteList"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="vertical" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
                 android:text="Arbeitszeiten (Akku sparen)"
                 android:textColor="@color/text"
                 android:textSize="17sp"
