@@ -100,7 +100,24 @@ service cloud.firestore {
       match /fotos/{id} {
         allow read: if ownOrAll(pid);
         allow create: if ownCreate(pid);
+        // Sortieren (Vorher/Nachher/Mangel/Sonstiges) und Raum nachtragen.
+        allow update: if ownEdit() && changed().hasOnly(['cat', 'room'])
+          && request.resource.data.cat in ['Vorher', 'Nachher', 'Mangel', 'Sonstiges'];
         allow delete: if ownEdit();
+      }
+
+      // Projekt-Chat: alle, die das Projekt sehen, lesen und schreiben.
+      match /chat/{id} {
+        allow read: if signedIn() && seesProject(pid);
+        allow create: if signedIn() && seesProject(pid)
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'ts', 'fotoId', 'thumb'])
+          && request.resource.data.text is string
+          && request.resource.data.text.size() <= 2000
+          && request.resource.data.ts is number
+          && (!('thumb' in request.resource.data) || request.resource.data.thumb.size() <= 300000);
+        allow update: if false;
+        allow delete: if signedIn() && (isAdmin() || resource.data.uid == request.auth.uid);
       }
 
       match /fotoFull/{id} {
