@@ -169,7 +169,26 @@ const ptTitel=e=>{const p=ptProj(e);return e.typ&&e.typ!=='baustelle'?PT_TYP[e.t
 const ptSub=e=>{const p=ptProj(e);return p?(p.adresse||p.kundeName||''):(e.adresse||e.kunde||'')};
 const ptRowKey=e=>e.resId?('res:'+e.resId):(e.uid||'');
 const ptMins=t=>{const p=String(t||'').split(':');return p.length===2?(+p[0])*60+(+p[1]):0};
-const ptHours=list=>list.filter(e=>!e.typ||e.typ==='baustelle'||e.typ==='werkstatt').reduce((a,e)=>a+Math.max(0,ptMins(e.bis)-ptMins(e.von))/60,0);
+/* Arbeitstag 6:45–16:45 = 10 Std. Anwesenheit, minus 30 Min. Pause = 9,5 Std. Arbeit.
+   Pause wird einmal pro Person und Tag abgezogen (nicht pro Einsatz), sobald an dem Tag
+   mehr als 6 Std. geplant sind. Lücken zwischen Einsätzen zählen schon als Pause,
+   dann wird nur der Rest bis 30 Min. abgezogen. Geräte/Fahrzeuge: keine Pause. */
+const PT_DAY_NET=9.5,PT_WEEK_NET=47.5;
+const ptHours=(list,isRes)=>{
+  const byDay={};
+  list.filter(e=>!e.typ||e.typ==='baustelle'||e.typ==='werkstatt').forEach(e=>{(byDay[e.date||'']=byDay[e.date||'']||[]).push(e)});
+  let mins=0;
+  Object.values(byDay).forEach(day=>{
+    const iv=day.map(e=>[ptMins(e.von),ptMins(e.bis)]).filter(x=>x[1]>x[0]).sort((a,b)=>a[0]-b[0]);
+    if(!iv.length)return;
+    let gross=0,gaps=0,curS=iv[0][0],curE=iv[0][1];
+    iv.slice(1).forEach(([a,b])=>{if(a>curE){gross+=curE-curS;gaps+=a-curE;curS=a;curE=b}else if(b>curE)curE=b});
+    gross+=curE-curS;
+    const pause=(!isRes&&gross>360)?Math.max(0,30-gaps):0;
+    mins+=Math.max(0,gross-pause);
+  });
+  return mins/60;
+};
 const ptFmtH=h=>(Math.round(h*10)/10).toString().replace('.',',');
 function syncPlantafel(){
   if(ptUnsub||!auth.currentUser)return;
@@ -255,10 +274,10 @@ function plantafelHtml(){
   const pickE=adm?ptEins.find(e=>e.id===ptPick):null;
   const block=(e,inPool,style)=>`<button ${style?`style='${style}'`:''} class='ptblock ${esc(e.typ||'baustelle')} st-${esc(e.status||'geplant')} ${sel&&sel.id===e.id?'sel':''} ${ptPick===e.id?'pick':''}' data-a='${inPool?'ptPoolSel':'ptSel'}' data-id='${esc(e.id)}' ${adm?`draggable='true' title='Ziehen zum Verschieben, antippen für Details'`:''}><span class='ptzeit'>${esc(e.von||'')}–${esc(e.bis||'')}</span> <b>${esc(ptTitel(e))}</b>${ptSub(e)?`<small>${esc(ptSub(e))}</small>`:''}<small>${esc(PT_ST[e.status]||'Geplant')}${e.resName?' · '+esc(e.resName):''}</small></button>`;
   const rowHtml=(key,name,sub,avatar)=>{
-    const mine=week.filter(e=>ptRowKey(e)===key),h=ptHours(mine);
-    const hDay=dayMode?ptHours(mine.filter(e=>e.date===isos[0])):0;
+    const mine=week.filter(e=>ptRowKey(e)===key),isRes=key.startsWith('res:'),h=ptHours(mine,isRes);
+    const hDay=dayMode?ptHours(mine.filter(e=>e.date===isos[0]),isRes):0;
     const away=mine.filter(e=>e.typ==='urlaub'||e.typ==='krank').length;
-    const pct=Math.min(100,Math.round(h/40*100));
+    const pct=Math.min(100,Math.round(h/PT_WEEK_NET*100));
     const ptMin=t=>{const p=String(t||'').split(':').map(Number);return p.length===2&&isFinite(p[0])&&isFinite(p[1])?p[0]*60+p[1]:null};
     const dayCell=iso=>{
       const items=mine.filter(e=>e.date===iso).slice().sort((a,b)=>String(a.von).localeCompare(String(b.von)));
@@ -275,7 +294,7 @@ function plantafelHtml(){
       const nowLine=iso===today&&nowMin>=405&&nowMin<=1005?`<i class='ptnow' style='left:${((nowMin-405)/6).toFixed(2)}%' title='Jetzt'></i>`:'';
       return `<div class='ptcell ${iso===today?'today':''} ${pickE?'ptpickable':''}' style='min-height:${Math.max(76,laneEnds.length*60+12)}px' data-row='${esc(key)}' data-date='${iso}' ${adm?`data-a='ptCellClick'`:''}>${nowLine}${placed}</div>`;
     };
-    return `<div class='ptwho'><span class='avatar'>${esc(avatar)}</span><span><span class='ptnm'>${esc(name)}</span><small>${dayMode?ptFmtH(hDay)+' Std. Tag · ':''}${ptFmtH(h)} Std./Woche${away?' · '+away+'× abwesend':''}${sub?' · '+esc(sub):''}</small><span class='ptbarh'><i class='${h>40?'over':''}' style='width:${pct}%'></i></span>${adm&&dayMode?`<button class='ptadd' data-a='ptCell' data-row='${esc(key)}' data-date='${isos[0]}' aria-label='Einsatz hinzufügen' title='Einsatz hinzufügen'>+</button>`:''}</span></div>${dayMode?dayCell(isos[0]):isos.map(iso=>`<div class='ptcell ${iso===today?'today':''} ${pickE?'ptpickable':''}' data-row='${esc(key)}' data-date='${iso}' ${adm?`data-a='ptCellClick'`:''}>${mine.filter(e=>e.date===iso).sort((a,b)=>String(a.von).localeCompare(String(b.von))).map(e=>block(e)).join('')}${adm?`<button class='ptadd' data-a='ptCell' data-row='${esc(key)}' data-date='${iso}' aria-label='Einsatz hinzufügen'>+</button>`:''}</div>`).join('')}`;
+    return `<div class='ptwho'><span class='avatar'>${esc(avatar)}</span><span><span class='ptnm'>${esc(name)}</span><small>${dayMode?ptFmtH(hDay)+' Std. Tag · ':''}${ptFmtH(h)} Std./Woche${away?' · '+away+'× abwesend':''}${sub?' · '+esc(sub):''}</small><span class='ptbarh'><i class='${h>PT_WEEK_NET?'over':''}' style='width:${pct}%'></i></span>${adm&&dayMode?`<button class='ptadd' data-a='ptCell' data-row='${esc(key)}' data-date='${isos[0]}' aria-label='Einsatz hinzufügen' title='Einsatz hinzufügen'>+</button>`:''}</span></div>${dayMode?dayCell(isos[0]):isos.map(iso=>`<div class='ptcell ${iso===today?'today':''} ${pickE?'ptpickable':''}' data-row='${esc(key)}' data-date='${iso}' ${adm?`data-a='ptCellClick'`:''}>${mine.filter(e=>e.date===iso).sort((a,b)=>String(a.von).localeCompare(String(b.von))).map(e=>block(e)).join('')}${adm?`<button class='ptadd' data-a='ptCell' data-row='${esc(key)}' data-date='${iso}' aria-label='Einsatz hinzufügen'>+</button>`:''}</div>`).join('')}`;
   };
   const scale=`<div class='ptscale' aria-label='Zeitachse 6:45 bis 16:45 Uhr, Spalten je eine Stunde'>${[...Array(11)].map((_,i)=>{const t=405+i*60;return `<b style='left:${i*10}%'>${Math.floor(t/60)}:${ptPad(t%60)}</b>`}).join('')}<small>${DN[(base.getDay()+6)%7]} ${ptPad(base.getDate())}.${ptPad(base.getMonth()+1)}.${base.getFullYear()} · je Spalte 1 Stunde</small></div>`;
   const grid=`<div class='ptscroll'><div class='ptgrid ${dayMode?'day':''}'><div class='pthead'>Mitarbeiter</div>${dayMode?scale:days.map((d,i)=>{const dn=DN[(d.getDay()+6)%7];return `<button class='pthead ${isos[i]===today?'today':''}' data-a='ptDayPick' data-date='${isos[i]}' title='Tagesansicht öffnen'>${dn}<small>${ptPad(d.getDate())}.${ptPad(d.getMonth()+1)}.</small></button>`}).join('')}
@@ -294,6 +313,7 @@ function plantafelHtml(){
     <h3 style='margin-top:8px'>${esc(ptTitel(sel))}</h3>
     <div class='ptrow'><span>${sel.resId?'Ressource':'Mitarbeiter'}</span><b>${esc(sel.resName||sel.name||'')}</b></div>${others.length?`<div class='ptrow'><span>Auch dabei</span><b>${esc(others.join(', '))}</b></div>`:''}
     <div class='ptrow'><span>Wann</span><b>${sel.date?esc(ptFmtD(sel.date))+' · '+esc(sel.von||'')+'–'+esc(sel.bis||'')+' Uhr':'Nicht terminiert (Pool) · '+esc(sel.von||'')+'–'+esc(sel.bis||'')+' Uhr'}</b></div>
+    ${sel.date&&!sel.resId&&(!sel.typ||sel.typ==='baustelle'||sel.typ==='werkstatt')?`<div class='ptrow'><span>Arbeitszeit Tag</span><b>${ptFmtH(ptHours(ptEins.filter(x=>ptRowKey(x)===ptRowKey(sel)&&x.date===sel.date)))} Std. (30 Min. Pause abgezogen)</b></div>`:''}
     ${kunde?`<div class='ptrow'><span>Kunde</span><b>${esc(kunde)}</b></div>`:''}
     ${adr?`<div class='ptrow'><span>Adresse</span><a class='ml' href='https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(adr)}' target='_blank' rel='noopener'>${esc(adr)}</a></div>`:''}
     ${sel.note?`<div class='ptrow'><span>Notiz</span><b>${esc(sel.note)}</b></div>`:''}
@@ -312,7 +332,7 @@ function plantafelHtml(){
   ${adm?'':`<div class='hint' style='margin-bottom:10px'>Du siehst die Planung. Ändern kann sie ein Admin.</div>`}
   ${pickE?`<div class='ptpickbar'>„${esc(ptTitel(pickE))}“ ausgewählt – jetzt Ziel-Zelle oder + antippen, Daten werden übernommen. Nochmal auf den Eintrag tippen wählt ab.<button class='btn' data-a='ptPickCancel'>Abbrechen</button></div>`:''}
   ${legend}
-  <div class='ptwrap'><div class='ptmain'>${grid}<div class='hint' style='margin-top:8px'>Einsatz antippen zeigt die Details${adm?', + plant neu, Blöcke lassen sich mit der Maus ziehen (auch in den Pool und zurück)':''}. ${dayMode?'Tagesansicht als Zeitachse von 6:45 bis 16:45 Uhr, oben je Spalte eine Stunde: Jeder Block ist so breit wie seine Dauer, ein Ganztags-Auftrag geht von ganz links bis ganz rechts, mehrere Baustellen stehen nebeneinander nach Uhrzeit. Uhrzeit änderst du in den Details rechts. ':''}Balken = Stunden diese Woche von 40.</div></div>${poolHtml}<div class='ptdetailwrap'>${detail}</div></div>`;
+  <div class='ptwrap'><div class='ptmain'>${grid}<div class='hint' style='margin-top:8px'>Einsatz antippen zeigt die Details${adm?', + plant neu, Blöcke lassen sich mit der Maus ziehen (auch in den Pool und zurück)':''}. ${dayMode?'Tagesansicht als Zeitachse von 6:45 bis 16:45 Uhr, oben je Spalte eine Stunde: Jeder Block ist so breit wie seine Dauer, ein Ganztags-Auftrag geht von ganz links bis ganz rechts, mehrere Baustellen stehen nebeneinander nach Uhrzeit. Uhrzeit änderst du in den Details rechts. ':''}Arbeitstag 6:45–16:45 Uhr = 9,5 Std. Arbeit (30 Min. Pause pro Tag schon abgezogen, nicht pro Einsatz). Balken = Stunden diese Woche von 47,5 (5 × 9,5).</div></div>${poolHtml}<div class='ptdetailwrap'>${detail}</div></div>`;
 }
 function ptSheet(e){
   const adm=role()==='admin';if(!adm)return;
