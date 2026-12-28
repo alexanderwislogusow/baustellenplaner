@@ -64,14 +64,23 @@
 @media(max-width:1150px){.ptwrap{grid-template-columns:minmax(0,1fr);grid-template-areas:"pool" "main" "detail"}}
 .ptscroll{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--card);-webkit-overflow-scrolling:touch}
 .ptgrid{display:grid;grid-template-columns:158px repeat(7,minmax(116px,1fr));min-width:970px}
-.ptgrid.day{grid-template-columns:158px minmax(460px,1fr);min-width:640px}
-.ptgrid.day .ptcell{min-height:92px;padding:7px;gap:6px;flex-direction:row;flex-wrap:wrap;align-content:flex-start;align-items:stretch}
-.ptgrid.day .ptblock{padding:8px 10px;flex:1 1 190px;width:auto;max-width:360px;min-width:170px}
-.ptgrid.day .ptadd{align-self:center;margin-top:0}
-.ptgrid.day .ptblock b{font-size:.92rem;white-space:normal}
-.ptgrid.day .ptblock small{font-size:.8rem;white-space:normal}
-.ptgrid.day .ptblock .ptzeit{font-size:.82rem}
-@media(max-width:600px){.ptgrid.day{grid-template-columns:120px minmax(430px,1fr);min-width:560px}.ptgrid.day .ptblock{flex-basis:175px;min-width:160px}.ptgrid.day .ptnm{max-width:72px}.ptgrid.day .ptbarh{width:72px}}
+.ptgrid.day{grid-template-columns:158px minmax(780px,1fr);min-width:940px}
+.ptscale{position:relative;height:34px;border-left:1px solid var(--line);background:var(--card);overflow:hidden}
+.ptscale b{position:absolute;top:5px;transform:translateX(-50%);font-size:.76rem;color:var(--muted);white-space:nowrap}
+.ptscale b:first-child{transform:none;color:var(--pri)}
+.ptscale b:last-child{transform:translateX(-100%);color:var(--pri)}
+.ptscale small{position:absolute;left:50%;bottom:3px;transform:translateX(-50%);color:var(--muted);font-weight:700;font-size:.72rem;white-space:nowrap}
+.ptgrid.day .ptcell{position:relative;display:block;min-height:76px;padding:0;background-image:linear-gradient(to right,transparent 0,transparent calc(12.5% - 1px),rgba(0,0,0,.09) 12.5%,transparent calc(12.5% + 1px),transparent calc(22.5% - 1px),rgba(0,0,0,.09) 22.5%,transparent calc(22.5% + 1px),transparent calc(32.5% - 1px),rgba(0,0,0,.09) 32.5%,transparent calc(32.5% + 1px),transparent calc(42.5% - 1px),rgba(0,0,0,.09) 42.5%,transparent calc(42.5% + 1px),transparent calc(52.5% - 1px),rgba(0,0,0,.09) 52.5%,transparent calc(52.5% + 1px),transparent calc(62.5% - 1px),rgba(0,0,0,.09) 62.5%,transparent calc(62.5% + 1px),transparent calc(72.5% - 1px),rgba(0,0,0,.09) 72.5%,transparent calc(72.5% + 1px),transparent calc(82.5% - 1px),rgba(0,0,0,.09) 82.5%,transparent calc(82.5% + 1px),transparent calc(92.5% - 1px),rgba(0,0,0,.09) 92.5%,transparent calc(92.5% + 1px))}
+.ptgrid.day .ptcell.today{background-color:rgba(198,26,26,.035)}
+.ptgrid.day .ptblock{position:absolute;height:54px;padding:6px 8px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.ptgrid.day .ptblock.sel{z-index:3}
+.ptgrid.day .ptblock b{font-size:.86rem;white-space:nowrap}
+.ptgrid.day .ptblock small{font-size:.74rem;white-space:nowrap}
+.ptgrid.day .ptblock .ptzeit{font-size:.78rem}
+.ptnow{position:absolute;top:0;bottom:0;width:2px;background:var(--pri);opacity:.75;z-index:2;pointer-events:none}
+.ptnow::before{content:'';position:absolute;top:0;left:-3px;width:8px;height:8px;border-radius:50%;background:var(--pri)}
+.ptwho .ptadd{margin-top:6px}
+@media(max-width:600px){.ptgrid.day{grid-template-columns:112px minmax(700px,1fr);min-width:814px}.ptgrid.day .ptnm{max-width:72px}.ptgrid.day .ptbarh{width:72px}}
 .ptseg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--card)}
 .ptseg button{border:0;background:none;color:var(--muted);font:inherit;font-weight:800;padding:9px 16px;cursor:pointer}
 .ptseg button.on{background:var(--pri);color:#fff}
@@ -220,15 +229,30 @@ function plantafelHtml(){
   const sel=ptSel==='-'?null:(ptEins.find(e=>e.id===ptSel)||sorted.find(e=>e.date===today&&(!e.typ||e.typ==='baustelle'))||sorted.find(e=>!e.typ||e.typ==='baustelle')||sorted[0]||pool[0]||null);
   const people=ptPeople(),resources=ptResources(week,pool);
   const pickE=adm?ptEins.find(e=>e.id===ptPick):null;
-  const block=(e,inPool)=>`<button class='ptblock ${esc(e.typ||'baustelle')} st-${esc(e.status||'geplant')} ${sel&&sel.id===e.id?'sel':''} ${ptPick===e.id?'pick':''}' data-a='${inPool?'ptPoolSel':'ptSel'}' data-id='${esc(e.id)}' ${adm?`draggable='true' title='Ziehen zum Verschieben, antippen für Details'`:''}><span class='ptzeit'>${esc(e.von||'')}–${esc(e.bis||'')}</span> <b>${esc(ptTitel(e))}</b>${ptSub(e)?`<small>${esc(ptSub(e))}</small>`:''}<small>${esc(PT_ST[e.status]||'Geplant')}${e.resName?' · '+esc(e.resName):''}</small></button>`;
+  const block=(e,inPool,style)=>`<button ${style?`style='${style}'`:''} class='ptblock ${esc(e.typ||'baustelle')} st-${esc(e.status||'geplant')} ${sel&&sel.id===e.id?'sel':''} ${ptPick===e.id?'pick':''}' data-a='${inPool?'ptPoolSel':'ptSel'}' data-id='${esc(e.id)}' ${adm?`draggable='true' title='Ziehen zum Verschieben, antippen für Details'`:''}><span class='ptzeit'>${esc(e.von||'')}–${esc(e.bis||'')}</span> <b>${esc(ptTitel(e))}</b>${ptSub(e)?`<small>${esc(ptSub(e))}</small>`:''}<small>${esc(PT_ST[e.status]||'Geplant')}${e.resName?' · '+esc(e.resName):''}</small></button>`;
   const rowHtml=(key,name,sub,avatar)=>{
     const mine=week.filter(e=>ptRowKey(e)===key),h=ptHours(mine);
     const hDay=dayMode?ptHours(mine.filter(e=>e.date===isos[0])):0;
     const away=mine.filter(e=>e.typ==='urlaub'||e.typ==='krank').length;
     const pct=Math.min(100,Math.round(h/40*100));
-    return `<div class='ptwho'><span class='avatar'>${esc(avatar)}</span><span><span class='ptnm'>${esc(name)}</span><small>${dayMode?ptFmtH(hDay)+' Std. Tag · ':''}${ptFmtH(h)} Std./Woche${away?' · '+away+'× abwesend':''}${sub?' · '+esc(sub):''}</small><span class='ptbarh'><i class='${h>40?'over':''}' style='width:${pct}%'></i></span></span></div>${isos.map(iso=>`<div class='ptcell ${iso===today?'today':''} ${pickE?'ptpickable':''}' data-row='${esc(key)}' data-date='${iso}' ${adm?`data-a='ptCellClick'`:''}>${mine.filter(e=>e.date===iso).sort((a,b)=>String(a.von).localeCompare(String(b.von))).map(block).join('')}${adm?`<button class='ptadd' data-a='ptCell' data-row='${esc(key)}' data-date='${iso}' aria-label='Einsatz hinzufügen'>+</button>`:''}</div>`).join('')}`;
+    const ptMin=t=>{const p=String(t||'').split(':').map(Number);return p.length===2&&isFinite(p[0])&&isFinite(p[1])?p[0]*60+p[1]:null};
+    const dayCell=iso=>{
+      const items=mine.filter(e=>e.date===iso).slice().sort((a,b)=>String(a.von).localeCompare(String(b.von)));
+      const laneEnds=[];const placed=items.map(e=>{
+        let von=ptMin(e.von),bis=ptMin(e.bis);if(von==null)von=405;if(bis==null||bis<=von)bis=von+60;
+        const st=Math.max(405,Math.min(1005,von)),en=Math.max(st+15,Math.min(1005,bis));
+        let lane=laneEnds.findIndex(x=>x<=st);if(lane<0){lane=laneEnds.length;laneEnds.push(en)}else laneEnds[lane]=en;
+        const left=(st-405)/6,width=Math.max(9,(en-st)/6);
+        return block(e,false,`left:min(${left.toFixed(2)}%,calc(100% - 96px));width:max(${width.toFixed(2)}%,92px);top:${6+lane*60}px`);
+      }).join('');
+      const now=new Date(),nowMin=now.getHours()*60+now.getMinutes();
+      const nowLine=iso===today&&nowMin>=405&&nowMin<=1005?`<i class='ptnow' style='left:${((nowMin-405)/6).toFixed(2)}%' title='Jetzt'></i>`:'';
+      return `<div class='ptcell ${iso===today?'today':''} ${pickE?'ptpickable':''}' style='min-height:${Math.max(76,laneEnds.length*60+12)}px' data-row='${esc(key)}' data-date='${iso}' ${adm?`data-a='ptCellClick'`:''}>${nowLine}${placed}</div>`;
+    };
+    return `<div class='ptwho'><span class='avatar'>${esc(avatar)}</span><span><span class='ptnm'>${esc(name)}</span><small>${dayMode?ptFmtH(hDay)+' Std. Tag · ':''}${ptFmtH(h)} Std./Woche${away?' · '+away+'× abwesend':''}${sub?' · '+esc(sub):''}</small><span class='ptbarh'><i class='${h>40?'over':''}' style='width:${pct}%'></i></span>${adm&&dayMode?`<button class='ptadd' data-a='ptCell' data-row='${esc(key)}' data-date='${isos[0]}' aria-label='Einsatz hinzufügen' title='Einsatz hinzufügen'>+</button>`:''}</span></div>${dayMode?dayCell(isos[0]):isos.map(iso=>`<div class='ptcell ${iso===today?'today':''} ${pickE?'ptpickable':''}' data-row='${esc(key)}' data-date='${iso}' ${adm?`data-a='ptCellClick'`:''}>${mine.filter(e=>e.date===iso).sort((a,b)=>String(a.von).localeCompare(String(b.von))).map(e=>block(e)).join('')}${adm?`<button class='ptadd' data-a='ptCell' data-row='${esc(key)}' data-date='${iso}' aria-label='Einsatz hinzufügen'>+</button>`:''}</div>`).join('')}`;
   };
-  const grid=`<div class='ptscroll'><div class='ptgrid ${dayMode?'day':''}'><div class='pthead'>Mitarbeiter</div>${days.map((d,i)=>{const dn=DN[(d.getDay()+6)%7];return dayMode?`<div class='pthead ${isos[i]===today?'today':''}'>${dn}<small>${ptPad(d.getDate())}.${ptPad(d.getMonth()+1)}.${d.getFullYear()}</small></div>`:`<button class='pthead ${isos[i]===today?'today':''}' data-a='ptDayPick' data-date='${isos[i]}' title='Tagesansicht öffnen'>${dn}<small>${ptPad(d.getDate())}.${ptPad(d.getMonth()+1)}.</small></button>`}).join('')}
+  const scale=`<div class='ptscale' aria-label='Zeitachse 6:45 bis 16:45 Uhr'><b style='left:0'>6:45</b><b style='left:12.5%'>8</b><b style='left:22.5%'>9</b><b style='left:32.5%'>10</b><b style='left:42.5%'>11</b><b style='left:52.5%'>12</b><b style='left:62.5%'>13</b><b style='left:72.5%'>14</b><b style='left:82.5%'>15</b><b style='left:92.5%'>16</b><b style='left:100%'>16:45</b><small>${DN[(base.getDay()+6)%7]} ${ptPad(base.getDate())}.${ptPad(base.getMonth()+1)}.${base.getFullYear()} · 6:45–16:45 Uhr</small></div>`;
+  const grid=`<div class='ptscroll'><div class='ptgrid ${dayMode?'day':''}'><div class='pthead'>Mitarbeiter</div>${dayMode?scale:days.map((d,i)=>{const dn=DN[(d.getDay()+6)%7];return `<button class='pthead ${isos[i]===today?'today':''}' data-a='ptDayPick' data-date='${isos[i]}' title='Tagesansicht öffnen'>${dn}<small>${ptPad(d.getDate())}.${ptPad(d.getMonth()+1)}.</small></button>`}).join('')}
   ${people.map(u=>rowHtml(u.id,u.name,'',(u.name[0]||'?').toUpperCase())).join('')}
   <div class='ptsect'>Geräte &amp; Fahrzeuge${adm?`<button class='btn' data-a='ptResNew'>+ Fahrzeug/Gerät</button>`:''}</div>
   ${resources.length?resources.map(r=>rowHtml('res:'+r.id,r.name,r.kind,'⚙')).join(''):`<div class='ptsect' style='text-transform:none;letter-spacing:0;font-weight:600'>${adm?'Noch keine Ressource geplant. Über „+ Fahrzeug/Gerät“ legst du z. B. einen Transporter an, ein Gerät aus der Geräte-Liste planst du über „Neuer Einsatz“ – dann bekommt es hier seine Zeile.':'Keine Geräte oder Fahrzeuge geplant.'}</div>`}
@@ -262,7 +286,7 @@ function plantafelHtml(){
   ${adm?'':`<div class='hint' style='margin-bottom:10px'>Du siehst die Planung. Ändern kann sie ein Admin.</div>`}
   ${pickE?`<div class='ptpickbar'>„${esc(ptTitel(pickE))}“ ausgewählt – jetzt Ziel-Zelle oder + antippen, Daten werden übernommen. Nochmal auf den Eintrag tippen wählt ab.<button class='btn' data-a='ptPickCancel'>Abbrechen</button></div>`:''}
   ${legend}
-  <div class='ptwrap'><div class='ptmain'>${grid}<div class='hint' style='margin-top:8px'>Einsatz antippen zeigt die Details${adm?', + plant neu, Blöcke lassen sich mit der Maus ziehen (auch in den Pool und zurück)':''}. ${dayMode?'Tag antippen in der Wochenansicht öffnet die Tagesansicht. ':''}Balken = Stunden diese Woche von 40.</div></div>${poolHtml}<div class='ptdetailwrap'>${detail}</div></div>`;
+  <div class='ptwrap'><div class='ptmain'>${grid}<div class='hint' style='margin-top:8px'>Einsatz antippen zeigt die Details${adm?', + plant neu, Blöcke lassen sich mit der Maus ziehen (auch in den Pool und zurück)':''}. ${dayMode?'Tagesansicht als Zeitachse von 6:45 bis 16:45 Uhr: Jeder Block steht an seiner Uhrzeit, mehrere Baustellen stehen nebeneinander. Uhrzeit änderst du in den Details rechts. ':''}Balken = Stunden diese Woche von 40.</div></div>${poolHtml}<div class='ptdetailwrap'>${detail}</div></div>`;
 }
 function ptSheet(e){
   const adm=role()==='admin';if(!adm)return;
