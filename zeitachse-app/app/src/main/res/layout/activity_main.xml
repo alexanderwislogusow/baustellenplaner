@@ -153,7 +153,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="4dp"
                     android:layout_weight="1"
-                    android:text="Start 06:45" />
+                    android:text="Start 06:30" />
 
                 <Button
                     android:id="@+id/endTimeButton"
@@ -161,7 +161,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="4dp"
                     android:layout_weight="1"
-                    android:text="Ende 16:45" />
+                    android:text="Ende 17:00" />
             </LinearLayout>
 
             <TextView

@@ -294,20 +294,8 @@ class MainActivity : Activity() {
 
     /** Orte von Firestore holen, speichern, Geofences setzen, Queue senden. */
     private fun syncOrteAndRegister(): String {
-        // Baustellen automatisch aus der Adresse im Projektnamen anlegen,
-        // kein „Ich bin hier“ nötig (bleibt als Korrektur möglich).
-        val auto = try {
-            FirebaseApi.autoCreateBaustellenOrte(applicationContext)
-        } catch (e: Throwable) {
-            ""
-        }
-        val orte = FirebaseApi.fetchOrte(applicationContext)
-        Store.saveOrte(applicationContext, orte)
-        SuggestionEngine.finalizeExpired(applicationContext)
-        val geofenceStatus = GeofenceManager.registerBlocking(applicationContext)
-        val queueStatus = SuggestionEngine.flushQueue(applicationContext)
-        Store.setLastEvent(applicationContext, "Orte synchronisiert: ${orte.size}")
-        return auto + "${orte.size} Ort(e) synchronisiert. $geofenceStatus $queueStatus"
+        SyncJob.regelmaessig(applicationContext)
+        return Sync.run(applicationContext, true)
     }
 
 
@@ -531,7 +519,11 @@ class MainActivity : Activity() {
     ) {
         runTask {
             FirebaseApi.saveOrt(applicationContext, typ, projectId, projectName, name, lat, lng)
-            if (typ == "baustelle") Store.setOrtManuell(applicationContext, projectId)
+            if (typ == "baustelle") {
+                Store.setOrtManuell(
+                    applicationContext, projectId, FirebaseApi.kundenAdresse(projectId)
+                )
+            }
             Store.setOrtGefunden(
                 applicationContext, projectId.ifEmpty { typ },
                 AddressGeocoder.reverse(applicationContext, lat, lng),

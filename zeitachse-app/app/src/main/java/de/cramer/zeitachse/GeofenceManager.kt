@@ -85,7 +85,8 @@ object GeofenceManager {
             return "Außerhalb der Arbeitszeiten – Erfassung aus (Akku sparen). " +
                 WorkSchedule.statusText(appContext)
         }
-        val orte = Store.orte(appContext).take(MAX_ORTE)
+        val orte = Store.orte(appContext)
+            .sortedBy { if (it.typ == "baustelle") 1 else 0 }.take(MAX_ORTE)
         if (orte.isEmpty()) {
             removeBlocking(appContext)
             return "Keine Orte gespeichert. Bitte Orte synchronisieren."
@@ -113,7 +114,10 @@ object GeofenceManager {
         }
         val request = GeofencingRequest.Builder()
             // Steht man beim Registrieren schon am Ort, zählt das als Ankunft.
-            .setInitialTrigger(GeofencingRequest.INITIAL_TRIGGER_ENTER)
+            // Ist man inzwischen weg (App-Start, Neustart), meldet Android sofort die Abfahrt.
+            .setInitialTrigger(
+                GeofencingRequest.INITIAL_TRIGGER_ENTER or GeofencingRequest.INITIAL_TRIGGER_EXIT
+            )
             .addGeofences(geofences)
             .build()
         return try {

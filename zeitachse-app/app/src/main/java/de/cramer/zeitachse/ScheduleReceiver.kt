@@ -19,6 +19,8 @@ class ScheduleReceiver : BroadcastReceiver() {
                 val status = WorkSchedule.applyBlocking(appContext)
                 Log.i(TAG, "Arbeitszeiten-Umschaltung: $status")
                 SuggestionEngine.flushQueue(appContext)
+                // Neue Baustellen holen, ohne dass jemand die App öffnen muss.
+                SyncJob.einmalig(appContext)
             } catch (e: Exception) {
                 Log.w(TAG, "Arbeitszeiten-Umschaltung fehlgeschlagen", e)
             } finally {

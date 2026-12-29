@@ -181,7 +181,9 @@ object Store {
     fun ortQuelle(context: Context, key: String): String =
         prefs(context).getString("ortQuelle_$key", "") ?: ""
 
-    fun setOrtManuell(context: Context, projectId: String) {
+    /** Pin vor Ort gesetzt: gilt, bis sich die Kundenadresse [adresse] ändert. */
+    fun setOrtManuell(context: Context, projectId: String, adresse: String) {
+        if (adresse.isNotEmpty()) setOrtAdresse(context, projectId, adresse)
         if (projectId.isEmpty()) return
         prefs(context).edit()
             .putString("ortManuell_$projectId", ortAdresse(context, projectId))
@@ -319,6 +321,11 @@ object Store {
             // Kaputte Queue verwerfen statt die App zu blockieren.
         }
         return list
+    }
+
+    @Synchronized
+    fun removeFromQueue(context: Context, docId: String) {
+        saveQueue(context, queue(context).filter { it.optString("docId") != docId })
     }
 
     @Synchronized

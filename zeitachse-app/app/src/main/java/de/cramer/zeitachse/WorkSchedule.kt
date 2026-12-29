@@ -11,7 +11,7 @@ import java.util.Locale
 
 /**
  * Arbeitszeiten: Die Zeitachse läuft nur an den gewählten Wochentagen
- * zwischen Start- und Endzeit (Standard: Mo–So, 06:45–16:45 Uhr).
+ * zwischen Start- und Endzeit (Standard: Mo–So, 06:30–17:00 Uhr).
  * Außerhalb werden die Geofences entfernt – kein Standort, kein Akku.
  * Ein Alarm schaltet zum nächsten Start/Ende automatisch um.
  *
@@ -28,8 +28,8 @@ object WorkSchedule {
     )
     val DAY_LABELS = listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
 
-    private const val DEFAULT_START_MIN = 6 * 60 + 45
-    private const val DEFAULT_END_MIN = 16 * 60 + 45
+    private const val DEFAULT_START_MIN = 6 * 60 + 30
+    private const val DEFAULT_END_MIN = 17 * 60
 
     fun isScheduleEnabled(context: Context): Boolean =
         Store.prefs(context).getBoolean("scheduleEnabled", true)
@@ -113,6 +113,19 @@ object WorkSchedule {
             if (t <= now && (best == null || t > best!!)) best = t
         }
         return best
+    }
+
+    /** Arbeitsende an dem Tag, in dem [ms] liegt; null ohne feste Arbeitszeiten. */
+    fun windowEndFor(context: Context, ms: Long): Long? {
+        if (!isScheduleEnabled(context)) return null
+        val end = endMin(context)
+        return Calendar.getInstance().apply {
+            timeInMillis = ms
+            set(Calendar.HOUR_OF_DAY, end / 60)
+            set(Calendar.MINUTE, end % 60)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
     }
 
     fun statusText(context: Context): String {

@@ -1,0 +1,24 @@
+# Prüft nur, ob die Zeitachse-App baut. Veröffentlicht nichts und lädt keine APK hoch.
+name: Zeitachse Pruefbau
+on:
+  push:
+    branches: ['fix/zeitachse-**']
+    paths: ['zeitachse-app/**', '.github/workflows/zeitachse-pruefbau.yml']
+permissions:
+  contents: read
+jobs:
+  bauen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: zeitachse-app }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - name: Bauen und pruefen
+        working-directory: zeitachse-app
+        run: gradle --no-daemon assembleDebug lintDebug
+      - name: Lint-Ergebnis
+        if: always()
+        run: cat zeitachse-app/app/build/intermediates/lint_intermediates_text_report/debug/lintReportDebug/lint-results-debug.txt 2>/dev/null || find zeitachse-app/app/build -name 'lint-results*.txt' -exec cat {} + || true

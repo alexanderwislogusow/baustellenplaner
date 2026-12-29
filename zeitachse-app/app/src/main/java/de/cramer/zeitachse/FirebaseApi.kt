@@ -58,7 +58,10 @@ object FirebaseApi {
             "POST", url, form, "application/x-www-form-urlencoded", null
         )
         if (code !in 200..299) {
-            throw ApiException("Anmeldung abgelaufen. Bitte erneut anmelden.")
+            throw ApiException(
+                if (code == 429 || code >= 500) "Server gerade nicht erreichbar ($code)."
+                else "Anmeldung abgelaufen. Bitte erneut anmelden."
+            )
         }
         val json = JSONObject(text)
         val expiresInSec = json.optString("expires_in").toLongOrNull() ?: 3600L
@@ -162,7 +165,7 @@ object FirebaseApi {
                 )
             }
         }
-        return orte.take(100)
+        return orte
     }
 
 
@@ -174,13 +177,14 @@ object FirebaseApi {
         val query = JSONObject().put(
             "structuredQuery", JSONObject()
                 .put("from", JSONArray().put(JSONObject().put("collectionId", "projects")))
-                .put("limit", 100)
+                .put("limit", 1000)
         )
         val (code, text) = firestoreRequest(
             context, "POST", "${documentsBase(context)}:runQuery", query.toString()
         )
         if (code !in 200..299) throw ApiException(friendlyFirestoreError(text, code))
         val out = mutableListOf<Pair<String, String>>()
+        projectMeta.clear()
         val arr = JSONArray(text)
         for (i in 0 until arr.length()) {
             val doc = arr.optJSONObject(i)?.optJSONObject("document") ?: continue
@@ -199,8 +203,17 @@ object FirebaseApi {
         return out.sortedBy { it.second.lowercase() }
     }
 
+    /** Kundenadresse aus dem letzten [fetchProjects]. */
+    fun kundenAdresse(projectId: String): String =
+        projectMeta[projectId]?.third.orEmpty().trim()
+
+    /** Laufende Projekte laut letztem [fetchProjects]; null, wenn noch keine geladen sind. */
+    fun laufendeProjekte(): Set<String>? =
+        if (projectMeta.isEmpty()) null
+        else projectMeta.filterValues { it.second.lowercase() !in listOf("beendet", "archiviert") }.keys.toSet()
+
     // Projekt-Metadaten aus dem letzten fetchProjects (Name, Status, Adresse).
-    private val projectMeta = mutableMapOf<String, Triple<String, String, String>>()
+    private val projectMeta = java.util.concurrent.ConcurrentHashMap<String, Triple<String, String, String>>()
 
     /**
      * Alle aktiven Baustellen automatisch anlegen: Die Adresse kommt aus
@@ -213,8 +226,9 @@ object FirebaseApi {
      */
     fun autoCreateBaustellenOrte(context: Context): String {
         val projekte = fetchProjects(context)
-        val vorhandene = fetchOrte(context)
-            .filter { it.typ == "baustelle" }.map { it.projectId }.toSet()
+        val orteNachProjekt = fetchOrte(context)
+            .filter { it.typ == "baustelle" }.associateBy { it.projectId }
+        val vorhandene = orteNachProjekt.keys
         var neu = 0
         var aktualisiert = 0
         var ohneAdresse = 0
@@ -231,9 +245,15 @@ object FirebaseApi {
                 // bestehenden Ort; ohne sie bleibt alles wie bisher.
                 if (kundenAdresse.isEmpty()) continue
                 if (Store.ortAdresse(context, pid) == kundenAdresse) continue
-                if (Store.ortManuellAdresse(context, pid) == kundenAdresse &&
-                    Store.ortAdresse(context, pid).isNotEmpty()
-                ) continue
+                if (Store.ortAdresse(context, pid).isEmpty() &&
+                    Store.ortQuelle(context, pid) != "Projektname"
+                ) {
+                    // Pin stammt aus dem Baustellenplaner, von „Ich bin hier“
+                    // oder von einer früheren Installation: nie überschreiben,
+                    // nur die Adresse als Ausgangsstand merken.
+                    Store.setOrtAdresse(context, pid, kundenAdresse)
+                    continue
+                }
             } else if (kundenAdresse.isEmpty() &&
                 !AddressGeocoder.looksLikeAddress(adresse)
             ) {
@@ -246,7 +266,10 @@ object FirebaseApi {
                 nichtGefunden++
                 continue
             }
-            saveOrt(context, "baustelle", pid, pname, pname, erg.lat, erg.lng)
+            saveOrt(
+                context, "baustelle", pid, pname, pname, erg.lat, erg.lng,
+                orteNachProjekt[pid]?.radius ?: 150.0
+            )
             Store.setOrtGefunden(
                 context, pid, erg.gefundeneAdresse,
                 if (kundenAdresse.isNotEmpty()) "Kundenadresse" else "Projektname"
@@ -273,7 +296,7 @@ object FirebaseApi {
      */
     fun saveOrt(
         context: Context, typ: String, projectId: String, projectName: String,
-        name: String, lat: Double, lng: Double
+        name: String, lat: Double, lng: Double, radius: Double = 150.0
     ) {
         if (!Store.isLoggedIn(context)) throw ApiException("Bitte zuerst anmelden.")
         val uid = Store.uid(context)
@@ -288,7 +311,7 @@ object FirebaseApi {
             .put("typ", str(typ))
             .put("lat", dbl(lat))
             .put("lng", dbl(lng))
-            .put("radius", JSONObject().put("integerValue", "150"))
+            .put("radius", JSONObject().put("integerValue", radius.toInt().coerceIn(20, 1000).toString()))
             .put("updatedAt", JSONObject().put("integerValue", System.currentTimeMillis().toString()))
         val body = JSONObject().put("fields", fields)
         val (code, text) = firestoreRequest(
@@ -337,6 +360,7 @@ object FirebaseApi {
         str("status"); str("quelle")
         int("createdAt")
         str("originalFrom"); str("originalTo")
+        if (vorschlag.optString("hinweis").isNotEmpty()) str("hinweis")
 
         val body = JSONObject().put("fields", fields)
         val (code, text) = firestoreRequest(context, "POST", createUrl, body.toString())

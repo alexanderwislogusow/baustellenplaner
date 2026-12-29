@@ -59,6 +59,12 @@
             android:name=".FinalizeReceiver"
             android:exported="false" />
 
+        <!-- Orte und wartende Vorschläge abgleichen, sobald Netz da ist -->
+        <service
+            android:name=".SyncJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <!-- Rückmeldung der Update-Installation -->
         <receiver
             android:name=".InstallReceiver"

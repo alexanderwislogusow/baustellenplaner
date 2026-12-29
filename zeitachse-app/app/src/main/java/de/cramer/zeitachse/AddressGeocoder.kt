@@ -23,12 +23,11 @@ object AddressGeocoder {
     /** Nur Namen, die wie eine Adresse aussehen (Straße + Hausnummer). */
     fun looksLikeAddress(name: String): Boolean {
         val n = name.lowercase(Locale.GERMAN)
-        val hasNumber = n.any { it.isDigit() }
-        val street = listOf(
-            "straße", "strasse", "str.", "weg", "platz", "allee",
-            "ring", "gasse", "damm", "ufer", "berg", "tal"
-        ).any { n.contains(it) }
-        return hasNumber && street
+        // Straßenendung direkt vor der Hausnummer, damit z. B. „Bergmann 2“
+        // oder „Rohrleitung 3“ nicht als Adresse gilt.
+        return Regex(
+            "(straße|strasse|str\\.?|weg|platz|allee|ring|gasse|damm|ufer|berg|tal)\\s*\\d+"
+        ).containsMatchIn(n)
     }
 
     /** Ergebnis mit der vom Geocoder gefundenen (formatierten) Adresse. */
@@ -40,10 +39,13 @@ object AddressGeocoder {
     fun geocodeErgebnis(context: Context, address: String): Ergebnis? {
         if (!Geocoder.isPresent()) return null
         val geocoder = Geocoder(context, Locale.GERMANY)
-        val hasCity = address.contains(",") ||
-            Regex("\\b\\d{5}\\b").containsMatchIn(address)
-        val queries = if (hasCity) {
+        // Nur mit Postleitzahl ist der Ort eindeutig; sonst muss das
+        // Ergebnis in der Nähe von Karlsruhe liegen.
+        val hasPlz = Regex("\\b\\d{5}\\b").containsMatchIn(address)
+        val queries = if (hasPlz) {
             listOf(address to false)
+        } else if (address.contains(",")) {
+            listOf("$address, Deutschland" to true, "$address, Karlsruhe, Deutschland" to true)
         } else {
             listOf(
                 "$address, Karlsruhe, Deutschland" to true,

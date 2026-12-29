@@ -26,6 +26,8 @@ class BootReceiver : BroadcastReceiver() {
                 val status = GeofenceManager.registerBlocking(appContext)
                 Log.i(TAG, "Nach Boot/Update: $status")
                 SuggestionEngine.flushQueue(appContext)
+                SyncJob.regelmaessig(appContext)
+                SyncJob.einmalig(appContext)
             } catch (e: Exception) {
                 Log.w(TAG, "Boot-Registrierung fehlgeschlagen", e)
             } finally {

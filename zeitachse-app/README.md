@@ -50,7 +50,7 @@ aber ein Force-Stop beendet alles bis zum nächsten Öffnen).
 ## Arbeitszeiten (Akku sparen, ab 1.4)
 
 - Unter **„Arbeitszeiten (Akku sparen)“** Wochentage (Mo–So) und
-  Start-/Endzeit einstellen, Standard **Mo–So, 06:45–16:45 Uhr**.
+  Start-/Endzeit einstellen, Standard **Mo–So, 06:30–17:00 Uhr**.
 - Nur in diesen Zeiten sind Geofences aktiv; außerhalb werden sie entfernt
   und ein Alarm schaltet zum nächsten Start automatisch wieder an
   (inexakter Alarm, kleine Verzögerung durch Doze möglich).
@@ -103,8 +103,13 @@ aber ein Force-Stop beendet alles bis zum nächsten Öffnen).
   **100 Orte** (Android-Grenze). In Gebäuden/Tiefgaragen kann GPS ungenau
   sein, Ankunft/Abfahrt können sich um einige Minuten verschieben – darum
   sind es Vorschläge zum Prüfen, keine fertigen Zeiten.
-- Orte ändern sich nicht von allein: Nach Änderungen im Baustellenplaner
-  einmal **Orte synchronisieren** tippen.
+- Orte werden ab 1.15 im Hintergrund abgeglichen (nach Arbeitsbeginn und
+  etwa alle 3 Stunden mit Netz). Beendete Projekte fallen heraus. Sofort geht
+  es durch Öffnen der App.
+- Liegen zwei Orte dicht beieinander, zählt die Zeit nur beim näheren; der
+  Vorschlag bekommt einen Hinweis zum Prüfen.
+- Wurde eine Abfahrt nicht erkannt (Handy aus), endet der Vorschlag am
+  Arbeitsende dieses Tages und trägt einen Hinweis.
 - Über Mitternacht: Das Datum ist der Ankunftstag, `to` die Uhrzeit der
   Abfahrt am Folgetag – im Baustellenplaner ggf. von Hand korrigieren.
 - Die App liest nur Orte mit deiner eigenen uid und schreibt nur deine

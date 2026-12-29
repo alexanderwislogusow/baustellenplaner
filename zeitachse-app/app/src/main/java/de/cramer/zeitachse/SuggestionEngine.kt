@@ -16,8 +16,9 @@ import kotlin.math.roundToLong
  * Ablauf:
  * - ENTER merkt sich die Ankunftszeit (und eine mögliche Fahrt ab dem
  *   letzten EXIT an einem anderen Ort).
- * - DWELL (5 Minuten Aufenthalt) bestätigt den Aufenthalt. Ohne DWELL
- *   war es nur Vorbeifahren und wird beim EXIT verworfen.
+ * - DWELL (5 Minuten Aufenthalt) bestätigt den Aufenthalt. Kommt das
+ *   Signal nicht, entscheidet beim EXIT die Dauer (unter 5 Minuten =
+ *   nur vorbeigefahren).
  * - EXIT nach bestätigtem Aufenthalt wird nicht sofort finalisiert:
  *   Nach 10 Minuten prüft ein Alarm, ob die Abwesenheit schon 15 Minuten
  *   dauert; erst dann wird der Vorschlag erzeugt. Kommt man innerhalb
@@ -45,18 +46,29 @@ object SuggestionEngine {
     const val MERGE_WINDOW_MS = 15 * 60 * 1000L
     private const val FINALIZE_CHECK_MS = 10 * 60 * 1000L
     private const val MAX_FAHRT_MS = 3 * 60 * 60 * 1000L
+    private const val MAX_STAY_MS = 16 * 60 * 60 * 1000L
     // So lange wartet ein Werkstatt-Aufenthalt auf die nächste Baustelle,
     // bevor er der vorherigen zugeordnet wird (Abladen nach Feierabend).
     private const val WERKSTATT_WAIT_MS = 4 * 60 * 60 * 1000L
 
+    // Ereignisse, Alarme und App-Start laufen in verschiedenen Threads:
+    // Zustände nur unter diesem Lock ändern. Senden läuft außerhalb davon.
+    private val lock = Any()
+    private val flushLock = Any()
+
     // ---- Ereignisse (vom GeofenceReceiver, Hintergrund-Thread) ----
 
-    fun onEnter(context: Context, ort: Ort, now: Long = System.currentTimeMillis()) {
+    fun onEnter(context: Context, ort: Ort, now: Long = System.currentTimeMillis(), dist: Double = -1.0) {
+        synchronized(lock) { enterIntern(context, ort, now, dist) }
+        flushQueue(context)
+    }
+
+    private fun enterIntern(context: Context, ort: Ort, now: Long, dist: Double) {
         if (!Store.isEnabled(context)) return
         // Außerhalb der Arbeitszeiten keine neue Ankunft erfassen
         // (EXIT/DWELL laufen weiter, damit offene Aufenthalte sauber enden).
         if (!WorkSchedule.isActiveNow(context, now)) return
-        finalizeExpired(context, now)
+        expireIntern(context, now)
         val existing = Store.state(context, ort.id)
         val pendingExitAt = existing?.optLong("pendingExitAt", 0L) ?: 0L
         if (existing != null && pendingExitAt > 0L && now - pendingExitAt < MERGE_WINDOW_MS) {
@@ -74,14 +86,20 @@ object SuggestionEngine {
             .put("enterAt", now)
             .put("confirmed", false)
             .put("pendingExitAt", 0L)
+            .put("dist", dist)
         attachFahrtCandidate(context, ort, now, state)
         Store.saveState(context, ort.id, state)
         Store.setLastEvent(context, "Angekommen: ${displayName(ort)} (Bestätigung nach 5 Min.)")
     }
 
-    fun onDwell(context: Context, ort: Ort, now: Long = System.currentTimeMillis()) {
+    fun onDwell(context: Context, ort: Ort, now: Long = System.currentTimeMillis(), dist: Double = -1.0) {
+        synchronized(lock) { dwellIntern(context, ort, now, dist) }
+        flushQueue(context)
+    }
+
+    private fun dwellIntern(context: Context, ort: Ort, now: Long, dist: Double) {
         if (!Store.isEnabled(context)) return
-        finalizeExpired(context, now)
+        expireIntern(context, now)
         val existing = Store.state(context, ort.id)
         val state: JSONObject
         if (existing == null || existing.optLong("enterAt", 0L) == 0L) {
@@ -97,6 +115,7 @@ object SuggestionEngine {
             state.put("confirmed", true)
             state.put("pendingExitAt", 0L)
         }
+        if (dist >= 0.0) state.put("dist", dist)
         Store.saveState(context, ort.id, state)
         Store.setLastEvent(context, "Aufenthalt bestätigt: ${displayName(ort)}")
         Notify.show(context, "Ankunft bestätigt", displayName(ort))
@@ -107,14 +126,24 @@ object SuggestionEngine {
     }
 
     fun onExit(context: Context, ort: Ort, now: Long = System.currentTimeMillis()) {
+        synchronized(lock) { exitIntern(context, ort, now) }
+        flushQueue(context)
+    }
+
+    private fun exitIntern(context: Context, ort: Ort, now: Long) {
         if (!Store.isEnabled(context)) return
-        finalizeExpired(context, now)
+        expireIntern(context, now)
         val state = Store.state(context, ort.id) ?: return
         if (!state.optBoolean("confirmed", false)) {
-            // Kein DWELL -> nur vorbeigefahren, verwerfen.
-            Store.clearState(context, ort.id)
-            Store.setLastEvent(context, "Nur vorbeigefahren: ${displayName(ort)} (verworfen)")
-            return
+            if (now - state.optLong("enterAt", now) < GeofenceManager.LOITERING_MS) {
+                // Unter 5 Minuten: nur vorbeigefahren, verwerfen.
+                Store.clearState(context, ort.id)
+                Store.setLastEvent(context, "Nur vorbeigefahren: ${displayName(ort)} (verworfen)")
+                return
+            }
+            // Lange genug da, nur das DWELL-Signal von Android kam nicht
+            // (z. B. Doze): Aufenthalt zählt trotzdem.
+            state.put("confirmed", true)
         }
         if (state.optLong("pendingExitAt", 0L) > 0L) return // EXIT schon gemerkt
         state.put("pendingExitAt", now)
@@ -130,6 +159,12 @@ object SuggestionEngine {
 
     /** Alle abgelaufenen pending EXITs finalisieren (Alarm, Start, Boot, neues Ereignis). */
     fun finalizeExpired(context: Context, now: Long = System.currentTimeMillis()) {
+        synchronized(lock) { expireIntern(context, now) }
+        flushQueue(context)
+    }
+
+    private fun expireIntern(context: Context, now: Long) {
+        closeStaleStays(context, now)
         Store.pendingExitOrtIds(context).forEach { ortId ->
             val state = Store.state(context, ortId) ?: return@forEach
             val pendingExitAt = state.optLong("pendingExitAt", 0L)
@@ -137,6 +172,7 @@ object SuggestionEngine {
                 finalize(context, ortId)
             }
         }
+        // (offene Aufenthalte von früheren Tagen sind oben schon abgeschlossen)
         // Werkstatt ohne nächste Baustelle: nach Wartezeit oder am
         // Folgetag der vorherigen Baustelle zuordnen (Abladen).
         val pending = Store.pendingWerkstatt(context)
@@ -156,8 +192,13 @@ object SuggestionEngine {
      * um die Restzeit verschoben, sonst finalisiert.
      */
     fun onFinalizeCheck(context: Context, ortId: String, now: Long = System.currentTimeMillis()) {
+        synchronized(lock) { checkIntern(context, ortId, now) }
+        flushQueue(context)
+    }
+
+    private fun checkIntern(context: Context, ortId: String, now: Long) {
         // Alarm kann auch die Werkstatt-Wartezeit sein (kein offener Zustand).
-        finalizeExpired(context, now)
+        expireIntern(context, now)
         val state = Store.state(context, ortId) ?: return
         val pendingExitAt = state.optLong("pendingExitAt", 0L)
         if (pendingExitAt == 0L) return // schon zurückgekehrt oder erledigt
@@ -170,20 +211,65 @@ object SuggestionEngine {
     }
 
     /**
+     * Aufenthalte, die an einem früheren Tag begonnen haben und nie
+     * beendet wurden (Handy aus, App gestoppt): am damaligen Arbeitsende
+     * abschließen und zum Prüfen markieren. Sonst würden zwei Tage zu
+     * einem Vorschlag verschmelzen.
+     */
+    private fun closeStaleStays(context: Context, now: Long) {
+        Store.openStateOrtIds(context).forEach { ortId ->
+            val state = Store.state(context, ortId) ?: return@forEach
+            val enterAt = state.optLong("enterAt", 0L)
+            if (state.optLong("pendingExitAt", 0L) > 0L || dateOf(enterAt) == dateOf(now)) return@forEach
+            val end = WorkSchedule.windowEndFor(context, enterAt)
+            val name = Store.ortById(context, ortId)?.let { displayName(it) } ?: "Ort"
+            if (end == null) {
+                // Erfassung ohne Arbeitszeiten: Nachtarbeit nicht abschneiden.
+                if (now - enterAt < MAX_STAY_MS) return@forEach
+                Store.clearState(context, ortId)
+                Store.setLastEvent(context, "Abfahrt nicht erkannt: $name – bitte Zeit nachtragen")
+                Notify.show(
+                    context, "Abfahrt nicht erkannt",
+                    "$name am ${dateOf(enterAt)}: bitte die Zeit im Baustellenplaner nachtragen."
+                )
+                return@forEach
+            }
+            if (end - enterAt < GeofenceManager.LOITERING_MS) {
+                Store.clearState(context, ortId)
+                return@forEach
+            }
+            state.put("confirmed", true)
+            state.put("pendingExitAt", end)
+            state.put("hinweis", "Abfahrt nicht erkannt – Ende auf ${timeOf(end)} Uhr gesetzt, bitte prüfen.")
+            Store.saveState(context, ortId, state)
+            finalize(context, ortId)
+        }
+    }
+
+    /**
      * Arbeitszeit-Ende: Offene Aufenthalte mit Abfahrt = Fenster-Ende
      * abschließen, damit kein Vorschlag verloren geht, wenn die
      * Geofences danach entfernt werden. Unbestätigte (nur Vorbeifahren)
      * werden verworfen.
      */
     fun closeOpenStays(context: Context, windowEndMs: Long) {
+        synchronized(lock) { closeIntern(context, windowEndMs) }
+        flushQueue(context)
+    }
+
+    private fun closeIntern(context: Context, windowEndMs: Long) {
+        closeStaleStays(context, windowEndMs)
         Store.openStateOrtIds(context).forEach { ortId ->
             val state = Store.state(context, ortId) ?: return@forEach
             val enterAt = state.optLong("enterAt", 0L)
             val pendingExitAt = state.optLong("pendingExitAt", 0L)
             when {
                 pendingExitAt > 0L -> finalize(context, ortId)
-                !state.optBoolean("confirmed", false) -> Store.clearState(context, ortId)
+                enterAt in 1 until windowEndMs && !state.optBoolean("confirmed", false) &&
+                    windowEndMs - enterAt < GeofenceManager.LOITERING_MS ->
+                    Store.clearState(context, ortId)
                 enterAt in 1 until windowEndMs -> {
+                    state.put("confirmed", true)
                     state.put("pendingExitAt", windowEndMs)
                     Store.saveState(context, ortId, state)
                     finalize(context, ortId)
@@ -198,14 +284,26 @@ object SuggestionEngine {
 
     private fun finalize(context: Context, ortId: String, test: Boolean = false): JSONObject? {
         val state = Store.state(context, ortId) ?: return null
-        val enterAt = state.optLong("enterAt", 0L)
-        val exitAt = state.optLong("pendingExitAt", 0L)
+        var enterAt = state.optLong("enterAt", 0L)
+        var exitAt = state.optLong("pendingExitAt", 0L)
         Store.clearState(context, ortId)
         if (enterAt == 0L || exitAt == 0L || exitAt <= enterAt) return null
         val ort = Store.ortById(context, ortId)
         if (ort == null) {
             Store.setLastEvent(context, "Ort nicht mehr vorhanden – Aufenthalt verworfen.")
             return null
+        }
+        if (!test) {
+            val rest = resolveNearby(context, ort, state, enterAt, exitAt)
+            if (rest == null) {
+                Store.setLastEvent(
+                    context,
+                    "${displayName(ort)} nicht gezählt: ein Ort direkt daneben passt besser."
+                )
+                return null
+            }
+            enterAt = rest.first
+            exitAt = rest.second
         }
         // Jeder bestätigte EXIT ist der mögliche Start der nächsten Fahrt.
         Store.saveLastExit(context, ort, exitAt)
@@ -263,8 +361,72 @@ object SuggestionEngine {
             "${displayName(ort)}: ${vorschlag.optString("from")}–" +
                 "${vorschlag.optString("to")} Uhr – im Baustellenplaner prüfen."
         )
-        flushQueue(context)
         return vorschlag
+    }
+
+    /**
+     * Zwei Orte dicht nebeneinander: Beide Kreise melden dann Ankunft.
+     * Dieselbe Zeit darf nur einmal zählen, und zwar beim Ort, dessen
+     * Mittelpunkt bei der Ankunft näher war. Der andere behält nur, was
+     * außerhalb der gemeinsamen Zeit liegt. Liefert Ankunft/Abfahrt oder
+     * null, wenn nichts übrig bleibt.
+     */
+    private fun resolveNearby(
+        context: Context, ort: Ort, state: JSONObject, enterAt: Long, exitAt: Long
+    ): Pair<Long, Long>? {
+        if (ort.typ == "zuhause") return enterAt to exitAt
+        var von = enterAt
+        var bis = exitAt
+        val eigene = distOf(state)
+        for (otherId in Store.openStateOrtIds(context)) {
+            if (otherId == ort.id) continue
+            val other = Store.ortById(context, otherId) ?: continue
+            if (other.typ == "zuhause") continue
+            val nah = distanceM(ort, other) < maxOf(ort.radius, 100.0) + maxOf(other.radius, 100.0)
+            if (!nah) continue
+            val o = Store.state(context, otherId) ?: continue
+            val oVon = o.optLong("enterAt", 0L)
+            val oExit = o.optLong("pendingExitAt", 0L)
+            val oBis = if (oExit > 0L) oExit else Long.MAX_VALUE
+            if (minOf(bis, oBis) <= maxOf(von, oVon)) continue
+            // Der andere war nur ein Vorbeigehen: ignorieren.
+            if (minOf(oBis, bis) - oVon < GeofenceManager.LOITERING_MS) continue
+            val fremde = distOf(o)
+            val namen = displayName(ort) + " / " + displayName(other)
+            val hinweis = "Orte liegen dicht beieinander ($namen) – bitte Baustelle prüfen."
+            if (eigene <= fremde) {
+                val rest = cutOut(oVon, oBis, von, bis)
+                if (rest == null) {
+                    Store.clearState(context, otherId)
+                } else {
+                    o.put("enterAt", rest.first)
+                    if (rest.second != Long.MAX_VALUE) o.put("pendingExitAt", rest.second)
+                    o.put("hinweis", hinweis)
+                    Store.saveState(context, otherId, o)
+                }
+            } else {
+                val rest = cutOut(von, bis, oVon, oBis) ?: return null
+                von = rest.first
+                bis = rest.second
+            }
+            state.put("hinweis", hinweis)
+        }
+        return von to bis
+    }
+
+    /** [von, bis] ohne [aVon, aBis]; das längere Reststück ab 5 Minuten, sonst null. */
+    private fun cutOut(von: Long, bis: Long, aVon: Long, aBis: Long): Pair<Long, Long>? =
+        listOf(von to minOf(bis, aVon), maxOf(von, aBis) to bis)
+            .filter { it.second > it.first && it.second - it.first >= GeofenceManager.LOITERING_MS }
+            .maxByOrNull { it.second - it.first }
+
+    private fun distOf(state: JSONObject): Double =
+        state.optDouble("dist", -1.0).let { if (it < 0.0) Double.MAX_VALUE else it }
+
+    private fun distanceM(a: Ort, b: Ort): Double {
+        val dLat = (a.lat - b.lat) * 111_320.0
+        val dLng = (a.lng - b.lng) * 111_320.0 * Math.cos(Math.toRadians(a.lat))
+        return Math.sqrt(dLat * dLat + dLng * dLng)
     }
 
     private fun buildVorschlag(
@@ -310,6 +472,7 @@ object SuggestionEngine {
             .put("werkstattBis", "")
             .put("werkstattMin", 0L)
             .put("werkstattZuordnung", "")
+            .put("hinweis", state.optString("hinweis"))
             .put("status", "vorschlag")
             .put("quelle", "begleit-app")
             .put("createdAt", System.currentTimeMillis())
@@ -506,7 +669,6 @@ object SuggestionEngine {
             "Neuer Werkstatt-Vorschlag",
             "$from–$to Uhr, $zielText – im Baustellenplaner prüfen."
         )
-        flushQueue(context)
     }
 
     private fun dateOf(ms: Long): String =
@@ -520,30 +682,30 @@ object SuggestionEngine {
      * nächsten Sync/App-Start/Boot erneut versucht.
      * Liefert eine deutsche Statusmeldung.
      */
-    @Synchronized
-    fun flushQueue(context: Context): String {
+    fun flushQueue(context: Context): String = synchronized(flushLock) {
         val queue = Store.queue(context)
         if (queue.isEmpty()) return "Keine wartenden Zeitvorschläge."
         if (!Store.isLoggedIn(context)) {
             return "${queue.size} Zeitvorschlag/-vorschläge warten (nicht angemeldet)."
         }
-        val remaining = mutableListOf<JSONObject>()
         var sent = 0
         var lastError = ""
         for (vorschlag in queue) {
             try {
                 FirebaseApi.writeVorschlag(context, vorschlag)
+                // Genau diesen entfernen: Was während des Sendens dazukam, bleibt stehen.
+                Store.removeFromQueue(context, vorschlag.optString("docId"))
                 sent++
             } catch (e: Exception) {
-                remaining.add(vorschlag)
                 lastError = e.message ?: "unbekannter Fehler"
             }
         }
-        Store.saveQueue(context, remaining)
-        return when {
-            remaining.isEmpty() -> "$sent Zeitvorschlag/-vorschläge gesendet."
-            sent > 0 -> "$sent gesendet, ${remaining.size} warten noch ($lastError)."
-            else -> "${remaining.size} Zeitvorschlag/-vorschläge warten ($lastError)."
+        val offen = queue.size - sent
+        if (offen > 0) SyncJob.einmalig(context)
+        when {
+            offen == 0 -> "$sent Zeitvorschlag/-vorschläge gesendet."
+            sent > 0 -> "$sent gesendet, $offen warten noch ($lastError)."
+            else -> "$offen Zeitvorschlag/-vorschläge warten ($lastError)."
         }
     }
 
@@ -558,7 +720,7 @@ object SuggestionEngine {
      * erzeugt und gesendet. Echte Zustände (laufender Aufenthalt,
      * letzte Abfahrt) werden danach wiederhergestellt.
      */
-    fun simulateArrivalDeparture(context: Context, ort: Ort): String {
+    fun simulateArrivalDeparture(context: Context, ort: Ort): String = synchronized(lock) {
         val now = System.currentTimeMillis()
         val exitAt = now - 16 * 60 * 1000L
         val enterAt = exitAt - 60 * 60 * 1000L
