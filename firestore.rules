@@ -144,12 +144,30 @@ service cloud.firestore {
         allow read: if signedIn() && seesProject(pid);
         allow create: if signedIn() && seesProject(pid)
           && request.resource.data.uid == request.auth.uid
-          && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'ts', 'fotoId', 'thumb'])
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'ts', 'fotoId', 'thumb', 'reply'])
           && request.resource.data.text is string
           && request.resource.data.text.size() <= 2000
           && request.resource.data.ts is number
-          && (!('thumb' in request.resource.data) || request.resource.data.thumb.size() <= 300000);
-        allow update: if false;
+          && (!('thumb' in request.resource.data) || request.resource.data.thumb.size() <= 300000)
+          // Antwort auf eine Nachricht: kurzer Verweis mit Textauszug.
+          && (!('reply' in request.resource.data)
+            || (request.resource.data.reply is map
+              && request.resource.data.reply.keys().hasOnly(['id', 'name', 'text', 'ts'])
+              && request.resource.data.reply.id is string
+              && request.resource.data.reply.text is string
+              && request.resource.data.reply.text.size() <= 200));
+        // Text bearbeiten: nur eigene Nachrichten, Admins alle. Anheften/Lösen: alle im Projekt.
+        allow update: if signedIn() && seesProject(pid)
+          && ((changed().hasOnly(['text', 'bearbeitet', 'bearbeitetVon', 'bearbeitetUid'])
+              && (isAdmin() || resource.data.uid == request.auth.uid)
+              && request.resource.data.text is string
+              && request.resource.data.text.size() <= 2000
+              && request.resource.data.bearbeitet is number
+              && request.resource.data.bearbeitetUid == request.auth.uid)
+            || (changed().hasOnly(['pin', 'pinVon'])
+              && request.resource.data.get('pin', 0) is number
+              && request.resource.data.get('pinVon', '') is string
+              && request.resource.data.get('pinVon', '').size() <= 100));
         allow delete: if signedIn() && (isAdmin() || resource.data.uid == request.auth.uid);
       }
 

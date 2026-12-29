@@ -271,11 +271,22 @@ html[data-theme='dark'] .chatrow.own .chatbub{background:#14532d;border-color:#1
 .chatbub>b{display:block;font-size:.86rem;margin-bottom:3px}
 .chattext{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}
 .chattime{display:flex;justify-content:flex-end;align-items:center;gap:4px;font-size:.72rem;color:var(--muted);margin-top:4px}
-.chatdel{display:grid;place-items:center;width:24px;height:24px;color:var(--muted)}
 .chatimg{display:block;padding:0;margin:2px 0 6px;border-radius:10px;overflow:hidden}
-.chatimg img{display:block;max-width:min(420px,72vw);max-height:420px;width:auto;height:auto;object-fit:cover}
-.chatbar{position:sticky;bottom:86px;display:flex;gap:8px;align-items:flex-end;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px;margin-top:10px;box-shadow:var(--shadow);z-index:5}
-.chatbar textarea{flex:1;min-height:44px;max-height:120px;resize:none;border:none;background:transparent;color:var(--text);font-size:1rem;padding:11px 4px;outline:none}
+.chatimg img{display:block;max-width:150px;max-height:150px;width:auto;height:auto;object-fit:cover;-webkit-user-drag:none}
+.chatbub{-webkit-touch-callout:none}.chatbub:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+@media(pointer:coarse){.chatbub{-webkit-user-select:none;user-select:none}}
+.chatbub.blink{animation:chatblink 1.6s ease-out}@keyframes chatblink{0%,55%{box-shadow:0 0 0 4px var(--pri)}100%{box-shadow:0 0 0 4px transparent}}
+.chatzit{display:block;width:100%;text-align:left;border-left:4px solid var(--pri);background:rgba(127,127,127,.14);border-radius:6px;padding:6px 9px;margin:2px 0 6px;font-size:.86rem;color:inherit}
+.chatzit b,.chatzit span{display:block;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1}.chatzit span{-webkit-line-clamp:2;color:var(--muted)}
+.chatpin,.chatmodus{display:flex;gap:10px;align-items:center;text-align:left;width:100%;color:inherit}
+.chatpin{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--pri);border-radius:10px;padding:9px 12px;margin-bottom:8px;min-height:48px}
+.chatpin>svg,.chatmodus>svg{flex:none;color:var(--pri)}.chatpin>span,.chatmodus>span{flex:1;min-width:0}
+.chatpin b,.chatpin small,.chatmodus b,.chatmodus small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chatpin b,.chatmodus b{font-size:.84rem}.chatpin small,.chatmodus small{color:var(--muted);font-size:.84rem}
+.chatpin img{width:36px;height:36px;object-fit:cover;border-radius:6px;flex:none}
+#chatPins,#chatModus{min-width:0;max-width:100%}#chatModus{flex:0 0 100%}#chatModus:empty{display:none}.chatmodus{border-left:4px solid var(--pri);padding:4px 4px 4px 10px}.chatmodus button{flex:none;width:44px;height:44px;display:grid;place-items:center;color:var(--muted)}
+.chatvor{color:var(--muted);padding:4px 4px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chatbar{position:sticky;bottom:86px;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px;margin-top:10px;box-shadow:var(--shadow);z-index:5}
+.chatbar textarea{flex:1;min-width:0;min-height:44px;max-height:120px;resize:none;border:none;background:transparent;color:var(--text);font-size:1rem;padding:11px 4px;outline:none}
 .chatcam,.chatsend{flex:none;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;cursor:pointer}
 .chatcam{color:var(--muted)}
 .chatsend{background:var(--pri);color:#fff}
