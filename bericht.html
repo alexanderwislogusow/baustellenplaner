@@ -214,6 +214,12 @@ const tagFeld=e=>{const x=e.target;if(!x.dataset||!x.dataset.tg)return;const t=T
  (T.ed[x.dataset.id]=T.ed[x.dataset.id]||{})[x.dataset.tg]=x.dataset.tg==='pause'?+x.value:x.value;
  const b=document.querySelector(`[data-a=tagOk][data-d='${t.date}']`);if(b)b.innerHTML=tagKnopf(t)};
 document.addEventListener('input',tagFeld);document.addEventListener('change',tagFeld);
+/* Gibt es für diese Zeiträume irgendwo schon eine eigene Zeit? Geprüft werden alle laufenden Projekte, denn
+   Plantafel, Begleit-App und Handeintrag können auf verschiedenen Baustellen liegen. Bei schwachem Netz zählt der lokale Stand. */
+async function schonGebucht(zeiten,pids){const bis=(a,b)=>tmin(b)<=tmin(a)?tmin(b)+1440:tmin(b),uid=me.uid,tage=[...new Set(zeiten.map(z=>z.date))],alle=[...new Set([...pids,S.proj,...offenP()].filter(Boolean))];
+ const lade=Promise.all(alle.flatMap(p=>tage.map(d=>getDocs(query(collection(db,'projects',p,'zeiten'),where('uid','==',uid),where('date','==',d))).then(s=>s.docs.map(x=>({...x.data(),id:x.id,pid:p}))).catch(()=>[])))).then(a=>a.flat());
+ const l=await Promise.race([lade,new Promise(r=>setTimeout(()=>r(rowsZ.filter(z=>z.uid===uid).map(z=>({...z,pid:S.proj}))),4000))]);
+ return l.find(x=>zeiten.some(z=>z.id!==x.id&&z.date===x.date&&tmin(z.from)<bis(x.from,x.to)&&tmin(x.from)<bis(z.from,z.to)))||null}
 async function tagSpeichern(date){const t=T.tage.find(x=>x.date===date);if(!t||T.busy)return;
  const l=t.list.map(e=>({e,w:tagWert(t,e),name:(e.typ||'baustelle')==='werkstatt'?'Werkstatt':(e.pname||pn(e.projectId))}));
  for(const x of l){if(!x.w.pid){alert(x.name+': Bitte eine Baustelle wählen.');return}if(!zeitOk(x.w.from,x.w.to,x.w.pause,x.name))return}
@@ -222,6 +228,8 @@ async function tagSpeichern(date){const t=T.tage.find(x=>x.date===date);if(!t||T
  const luecke=s.reduce((a,x,i)=>i?a+x[0]-s[i-1][1]:0,0),brutto=s.reduce((a,x)=>a+x[1]-x[0],0);
  if(brutto>360&&!luecke&&!l.some(x=>+x.w.pause)&&!confirm('Es ist keine Pause eingetragen. Stimmt das?'))return;
  T.busy=true;toast('Wird gespeichert …');
+ const da=await schonGebucht(l.map(x=>({date,from:x.w.from,to:x.w.to})),l.map(x=>x.w.pid));
+ if(da){T.busy=false;T.key='';alert('Für '+fmtD(date)+' ist schon '+da.from+' bis '+da.to+' Uhr bei „'+pn(da.pid)+'“ eingetragen. Damit nichts doppelt zählt, wurde nichts gespeichert.\n\nBitte die Uhrzeit ändern, „War ich nicht“ tippen oder den vorhandenen Eintrag bearbeiten.');return}
  /* Feste Dokument-ID je Einsatz: auch doppeltes Tippen oder ein zweites Gerät legt nichts doppelt an. */
  const b=writeBatch(db),items=l.map(({e,w})=>{const id='pt_'+me.uid+'_'+e.id;b.set(doc(db,'projects',w.pid,'zeiten',id),{uid:me.uid,name:myName(),date,from:w.from,to:w.to,pause:+w.pause||0,note:[(e.typ==='werkstatt')?'Werkstatt':'',e.note||''].filter(Boolean).join(' · '),createdAt:Date.now(),quelle:'plantafel',plantafelId:e.id,typ:e.typ||'baustelle'});return{e,w,id}});
  const c=b.commit();let ok;try{ok=await warte(c)}catch(err){T.busy=false;fail(err);return}
@@ -314,7 +322,7 @@ function zaHtml(){if(role()!=='admin')return'';
    const optP=aktive().map(pr=>`<option value='proj:${esc(pr.id)}' ${sel==='proj:'+pr.id?'selected':''}>${esc(pr.name)}</option>`).join('');
    merge=`<label style='margin-top:14px'>Zusammenführen mit Baustelle</label><select data-za-merge-id='${esc(v.id)}'><option value=''>Baustelle wählen …</option>${optZ?`<optgroup label='Offene Baustellen-Vorschläge'>${optZ}</optgroup>`:''}<optgroup label='Alle Baustellen'>${optP}</optgroup></select><button class='btn' style='width:100%;margin-top:10px;padding:14px' data-a='zaMerge' data-id='${esc(v.id)}'>🔗 Mit dieser Baustelle zusammenführen</button><div class='mut' style='margin-top:6px'>Die Werkstatt-Zeit wird dann zu dieser Baustelle gerechnet. Wählst du einen offenen Baustellen-Vorschlag, verschwindet die Werkstatt als eigener Vorschlag und steht bei dieser Baustelle dabei – übernommen wird beides zusammen, die Fahrt dazwischen zählt nicht als Arbeitszeit.</div>`;
   }
-  return `<div class='card'><b>${esc(titel)}</b>${n.projectName&&n.ort?`<div class='mut'>Projekt: ${esc(n.projectName)}</div>`:''}${werk?`<div class='mut'>${werk}</div>`:''}${fahrt?`<div class='mut'>${fahrt}</div>`:''}<div class='g2'>${inp('date','Datum','date',n.date)}${inp('pause','Pause (Min, manuell)','number',n.pause,"min='0' step='5' inputmode='numeric'")}${inp('from','Von','time',n.from)}${inp('to','Bis','time',n.to)}</div>${merged}`
+  return `<div class='card'><b>${esc(titel)}</b>${n.projectName&&n.ort?`<div class='mut'>Projekt: ${esc(n.projectName)}</div>`:''}${v.hinweis?`<div class='mut' style='margin-top:6px;color:var(--acc);font-weight:700'>⚠ ${esc(v.hinweis)}</div>`:''}${werk?`<div class='mut'>${werk}</div>`:''}${fahrt?`<div class='mut'>${fahrt}</div>`:''}<div class='g2'>${inp('date','Datum','date',n.date)}${inp('pause','Pause (Min, manuell)','number',n.pause,"min='0' step='5' inputmode='numeric'")}${inp('from','Von','time',n.from)}${inp('to','Bis','time',n.to)}</div>${merged}`
    +(n.projectId?`<div class='rw' style='margin-top:12px'><button class='btn p big' data-a='zaAccept' data-id='${esc(v.id)}'>${ic('check')} Übernehmen</button><button class='btn big' data-a='zaReject' data-id='${esc(v.id)}'>Verwerfen</button></div>`
     :`<div class='mut' style='margin-top:10px'>Ohne Projekt kann der Vorschlag nicht als Arbeitszeit übernommen werden – unten eine Baustelle wählen und zusammenführen, dann geht es.</div><button class='btn' style='width:100%;margin-top:10px;padding:14px' data-a='zaReject' data-id='${esc(v.id)}'>Verwerfen</button>`)
    +merge+`</div>`}).join('');
@@ -515,20 +523,26 @@ let stashedDraft=null;const stashForm=()=>{if(S.form){stashedDraft=S.form;S.form
    .then(()=>toast('Ort „'+name+'“ gespeichert')).catch(fail)},
  zaDelOrt(a){const o=ZA.orte.find(x=>x.id===a.dataset.id);
   if(confirm('Ort „'+((o&&o.name)||'')+'“ löschen?'))deleteDoc(doc(db,'zeitachseOrte',a.dataset.id)).catch(fail)},
- zaAccept(a){const v=ZA.vor.find(x=>x.id===a.dataset.id);if(!v)return;const n=zaVorNorm(v),ed=ZA.edits[v.id]||{};
+ async zaAccept(a){if(S.zaBusy)return;const v=ZA.vor.find(x=>x.id===a.dataset.id);if(!v)return;const n=zaVorNorm(v),ed=ZA.edits[v.id]||{};
   if(!n.projectId){toast('Ohne Projekt kann der Vorschlag nicht übernommen werden');return}
   const date=ed.date||n.date,from=ed.from||n.from,to=ed.to||n.to;
   const pause=ed.pause!=null&&ed.pause!==''?Math.max(0,parseInt(ed.pause,10)||0):n.pause;
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^\d{2}:\d{2}$/.test(from)||!/^\d{2}:\d{2}$/.test(to)){toast('Bitte Datum, Von und Bis prüfen');return}
   if(!zeitOk(from,to,pause))return;
   const note='Zeitachse'+(n.typ==='werkstatt'?' · Werkstatt (Laden/Abladen)'+(n.werkstattMin?' '+n.werkstattMin+' Min':''):'')+(n.fahrtMin?' · Fahrt '+n.fahrtMin+' Min':'');
+  /* Schon gebuchte Zeit (z. B. über „Passt dein Tag?“) nie doppelt eintragen. */
+  S.zaBusy=true;let da=null;
+  try{da=await schonGebucht([{date,from,to}].concat(n.zusammengefuehrt.filter(m=>m&&m.from&&m.to).map(m=>({date:m.date||date,from:m.from,to:m.to}))),[n.projectId])}finally{S.zaBusy=false}
+  if(da){if(!confirm('Für '+fmtD(da.date)+' ist schon '+da.from+' bis '+da.to+' Uhr bei „'+pn(da.pid)+'“ eingetragen. Der Vorschlag wird deshalb nicht noch einmal gebucht.\n\nOK = Vorschlag erledigt, vorhandene Zeit bleibt\nAbbrechen = Vorschlag stehen lassen'))return;
+   const e=writeBatch(db);[v.id].concat(n.zusammengefuehrt.map(m=>m&&m.id).filter(Boolean)).forEach(id=>e.update(doc(db,'zeitachseVorschlaege',id),{status:'bestaetigt',updatedAt:Date.now()}));
+   e.commit().then(()=>toast('Vorschlag erledigt – nichts doppelt gebucht')).catch(fail);return}
   const b=writeBatch(db),syncItems=[];
-  const mainRef=doc(collection(db,'projects',n.projectId,'zeiten'));
+  const mainRef=doc(db,'projects',n.projectId,'zeiten','za_'+v.id);
   b.set(mainRef,{uid:me.uid,name:myName(),date,from,to,pause,note,createdAt:Date.now(),quelle:'zeitachse'});
   syncItems.push({zeitId:mainRef.id,pid:n.projectId,date,from,to,typ:n.typ==='werkstatt'?'werkstatt':'baustelle'});
   let inkl=0;
   n.zusammengefuehrt.forEach(m=>{if(!m||!/^\d{4}-\d{2}-\d{2}$/.test(m.date||'')||!/^\d{2}:\d{2}$/.test(m.from||'')||!/^\d{2}:\d{2}$/.test(m.to||''))return;
-   inkl++;const wr=doc(collection(db,'projects',n.projectId,'zeiten'));
+   inkl++;const wr=m.id?doc(db,'projects',n.projectId,'zeiten','za_'+m.id):doc(collection(db,'projects',n.projectId,'zeiten'));
    b.set(wr,{uid:me.uid,name:myName(),date:m.date,from:m.from,to:m.to,pause:Math.max(0,parseInt(m.pause,10)||0),note:'Zeitachse · Werkstatt (Laden/Abladen)'+(m.werkstattMin?' '+m.werkstattMin+' Min':'')+' · zusammen mit dieser Baustelle übernommen',createdAt:Date.now(),quelle:'zeitachse'});
    syncItems.push({zeitId:wr.id,pid:n.projectId,date:m.date,from:m.from,to:m.to,typ:'werkstatt'});
    if(m.id)b.update(doc(db,'zeitachseVorschlaege',m.id),{status:'bestaetigt',updatedAt:Date.now()})});
