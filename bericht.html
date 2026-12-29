@@ -184,7 +184,7 @@ function zaSub(){const key=me&&role()==='admin'?me.uid:'';if(key===zaKey)return;
   s=>{ZA.vor=s.docs.map(d=>Object.assign({id:d.id},d.data())).sort((a,b)=>String(zaVorNorm(b).date).localeCompare(String(zaVorNorm(a).date)));refresh()},err)}
 
 function ptSub(){if(unsub.pt||!me)return;unsub.pt=onSnapshot(doc(db,'settings','plantafel'),snap=>{const d=snap.exists()?snap.data():{};PT.eins=Array.isArray(d.einsaetze)?d.einsaetze:[];PT.loaded=true;PT.err='';refresh()},e=>{console.error(e);PT.loaded=true;PT.err='Plantafel konnte nicht geladen werden.';refresh()})}
-const PT_TYP={baustelle:'Baustelle',werkstatt:'Werkstatt',urlaub:'Urlaub',krank:'Krank'};
+const artF=id=>ARTEN.finde(ARTEN.liste(settings.artListe),id);
 const ptDate=()=>S.ptDate||todayS();
 const ptDayEins=()=>PT.eins.filter(e=>e.uid===myUid()&&e.date===ptDate()).sort((a,b)=>String(a.von||'').localeCompare(String(b.von||'')));
 const ptOverlap=(e,z)=>z&&z.uid===myUid()&&z.date===e.date&&tmin(z.from)<tmin(e.bis)&&tmin(e.von)<tmin(z.to);
@@ -249,8 +249,8 @@ function ptHtml(){
  else if(PT.err)h+=`<div class='mut' style='margin-top:10px'>${esc(PT.err)}</div>`;
  else if(!list.length)h+=`<div class='mut' style='margin-top:10px'>Kein Einsatz von dir an diesem Tag in der Plantafel.</div>`;
  else h+=list.map(e=>{const typ=e.typ||'baustelle',known=ptKnownZeit(e),can=take.includes(e);
-   const titel=typ==='werkstatt'?'Werkstatt':(e.pname||pn(e.projectId));
-   return `<div class='er' style='margin-top:10px'><div style='flex:1;min-width:0'><b>${esc(e.von||'?')}–${esc(e.bis||'?')} Uhr · ${esc(titel)}</b><div class='mut'>${esc(PT_TYP[typ]||typ)}${e.status?' · '+esc(stN(STATUS.einsatz(e,(q=>q?(q.status||(q.archived?'beendet':'inarbeit')):'')(projects.find(q=>q.id===e.projectId))))):''}${e.note?' · '+esc(e.note):''}</div>${known?`<div class='mut'>Schon als Zeit übernommen – kein doppelter Eintrag.</div>`:''}</div>${can?`<button class='btn ${known?'':'p'}' data-a='ptTake' data-id='${esc(e.id)}'>${known?'Pause / Notiz bearbeiten':'Übernehmen'}</button>`:`<span class='mut'>keine Arbeitszeit</span>`}</div>`}).join('')
+   const titel=typ!=='baustelle'?artF(typ).name:(e.pname||pn(e.projectId));
+   return `<div class='er' style='margin-top:10px'><div style='flex:1;min-width:0'><b>${esc(e.von||'?')}–${esc(e.bis||'?')} Uhr · ${esc(titel)}</b><div class='mut'>${esc(artF(typ).name)}${e.status?' · '+esc(stN(STATUS.einsatz(e,(q=>q?(q.status||(q.archived?'beendet':'inarbeit')):'')(projects.find(q=>q.id===e.projectId))))):''}${e.note?' · '+esc(e.note):''}</div>${known?`<div class='mut'>Schon als Zeit übernommen – kein doppelter Eintrag.</div>`:''}</div>${can?`<button class='btn ${known?'':'p'}' data-a='ptTake' data-id='${esc(e.id)}'>${known?'Pause / Notiz bearbeiten':'Übernehmen'}</button>`:`<span class='mut'>${artF(typ).std?'nur in der Plantafel':'keine Arbeitszeit'}</span>`}</div>`}).join('')
   +(take.filter(e=>!ptKnownZeit(e)).length>1?`<button class='btn p' style='width:100%;margin-top:12px;padding:14px' data-a='ptTakeAll'>Alle Einsätze vom Tag übernehmen</button>`:'')
   +`<div class='mut' style='margin-top:10px'>Stimmt die Plantafel für den Tag, übernimmst du den Einsatz hier als Zeit. Pause (30 Min. bei über 6 Std., sonst 0) und Notiz kannst du danach direkt nachbearbeiten.</div>`;
  return h+`</details>`}

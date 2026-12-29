@@ -41,3 +41,28 @@ window.STATUS=(function(){
   function stil(x){return 'background:'+farbe(x.farbe)+';color:'+schrift(x.farbe)+';border-color:'+farbe(x.farbe)}
   return{liste:liste,hat:hat,finde:finde,eigen:eigen,einsatz:einsatz,fest:fest,farbe:farbe,schrift:schrift,stil:stil,MAX:MAX};
 })();
+/* Einsatzarten der Plantafel (settings/roles, Feld artListe). std = zählt in der Plantafel als Arbeitsstunden, sonst als abwesend.
+   aus = nicht mehr wählbar, bleibt nur für alte Einträge erhalten. Die vier festen Arten kann man umbenennen, aber nicht löschen.
+   „Baustelle“ hat keine eigene Farbe, dort zählt der Status. */
+window.ARTEN=(function(){
+  var MAX=20,DEF=[
+    {id:'baustelle',name:'Baustelle',farbe:'#64748b',std:true},
+    {id:'werkstatt',name:'Werkstatt',farbe:'#666666',std:true},
+    {id:'urlaub',name:'Urlaub',farbe:'#2563eb',std:false},
+    {id:'krank',name:'Krank',farbe:'#ea580c',std:false},
+    {id:'schule',name:'Schule',farbe:'#be185d',std:false}],FEST={baustelle:1,werkstatt:1,urlaub:1,krank:1};
+  function fest(id){return FEST[id]===1}
+  function def(id){return DEF.filter(function(d){return d.id===id})[0]}
+  function liste(roh){
+    if(!Array.isArray(roh)||!roh.length)return DEF.map(function(d){return Object.assign({aus:false},d)});
+    var da={},out=[];
+    roh.forEach(function(x){
+      if(!x||!/^[a-z0-9]{1,30}$/.test(String(x.id||''))||x.id==='ausfall'||da[x.id])return;da[x.id]=1;var f=fest(x.id);
+      out.push({id:x.id,name:String(x.name||'').trim().slice(0,24)||x.id,farbe:STATUS.farbe(x.farbe),std:f?def(x.id).std:!!x.std,aus:!f&&!!x.aus});
+    });
+    DEF.forEach(function(d){if(fest(d.id)&&!da[d.id])out.push(Object.assign({aus:false},d))});
+    return out;
+  }
+  function finde(l,id){id=id||'baustelle';return l.filter(function(x){return x.id===id})[0]||{id:id,name:'Sonstiges',farbe:'#64748b',std:false,aus:true}}
+  return{liste:liste,finde:finde,fest:fest,MAX:MAX};
+})();
