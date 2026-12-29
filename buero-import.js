@@ -120,5 +120,57 @@ window.BIMP=(function(){
   /* Gleicher Name allein reicht nicht: zwei Kunden können gleich heißen. */
   var kkey=function(x){return[x.kundennr?'n'+norm(x.kundennr):'','a'+norm(kname(x))+'|'+norm(x.plz)+'|'+norm(x.strasse)]};
   var lkey=function(x){return x.nr?['n'+norm(x.nr)]:['a'+norm(x.name)+'|'+norm(x.einheit)+'|'+norm(x.text).slice(0,200)]};
-  return{text:text,csv:csv,xlsx:xlsx,gaeb:gaeb,cent:cent,norm:norm,KF:KF,LF:LF,zuordnen:zuordnen,kunde:kunde,kname:kname,leistung:leistung,abgleich:abgleich,kkey:kkey,lkey:lkey};
+  var PF=[['nr','Projektnummer',['projektnummer','projektnr','nummer','nr']],['name','Projektname',['projektname','projekt','name','bezeichnung','baustelle','titel','bauvorhaben']],['kunde','Kunde',['kunde','kundenname','auftraggeber','kontakt']],['strasse','Straße oder ganze Adresse',['strasse','strassehausnummer','adresse','baustellenadresse','anschrift','projektadresse']],['plz','PLZ',['plz','postleitzahl']],['ort','Ort',['ort','stadt']],['status','Status',['status','projektstatus','phase']]];
+  function pstatus(v){var t=norm(v);
+    if(/abgelehnt|verloren|storn|absage/.test(t))return 'abgelehnt';
+    if(/beendet|abgeschl|fertig|erledigt|abgerechnet|archiv|bezahlt/.test(t))return 'beendet';
+    if(/inarbeit|laufend|aktiv|ausfuehrung|begonnen/.test(t))return 'inarbeit';
+    if(/bestaetigt|beauftragt|auftragerteilt|angenommen|auftrag$/.test(t))return 'bestaetigt';return 'geplant'}
+  function arr(v){return Array.isArray(v)?v.filter(function(x){return x&&typeof x==='object'}):[]}
+  function projekt(o){
+    var a=[txt(o.strasse,200),[txt(o.plz,10),txt(o.ort,100)].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+    return{nr:txt(o.nr,60),name:txt(o.name,200),kunde:txt(o.kunde,200),kundennr:txt(o.kundennr,60),adresse:a||txt(o.adresse,300),status:pstatus(o.status),
+      raeume:arr(o.raeume).map(function(x){return{name:txt(x.name,160),aufgaben:(Array.isArray(x.aufgaben)?x.aufgaben:[]).map(function(t){return txt(typeof t==='object'&&t?t.name:t,500).replace(/\s+/g,' ')}).filter(Boolean).slice(0,300)}}).filter(function(x){return x.name}).slice(0,200)};
+  }
+  /* Abschnitte werden Räume, Positionen werden Aufgaben. Preise bleiben draußen, denn Projekte sehen auch Mitarbeiter. */
+  function raeume(pos){
+    var out=[],idx={};(pos||[]).forEach(function(p){var n=p.titel||'Allgemein';if(!idx[n]){idx[n]={name:n.slice(0,160),aufgaben:[]};out.push(idx[n])}
+      idx[n].aufgaben.push((p.name+(p.menge!=null?' ('+p.menge.toLocaleString('de-DE')+(p.einheit?' '+p.einheit:'')+')':'')).slice(0,500))});return out;
+  }
+  var ARTEN={angebot:'Angebot',auftrag:'Auftragsbestätigung',rechnung:'Rechnung',abschlag:'Abschlagsrechnung',schluss:'Schlussrechnung',storno:'Storno',sonstiges:'Dokument'};
+  function dart(v){var t=norm(v);return /storno|gutschrift/.test(t)?'storno':/abschlag|teilrechnung/.test(t)?'abschlag':/schluss/.test(t)?'schluss':/rechnung/.test(t)?'rechnung':/auftrag/.test(t)?'auftrag':/angebot|kostenvoranschlag|nachtrag/.test(t)?'angebot':'sonstiges'}
+  function datum(v){var t=String(v==null?'':v).trim(),m=t.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return m[1]+'-'+m[2]+'-'+m[3];m=t.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/);return m?m[3]+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[1]).slice(-2):''}
+  function zahl(v){if(typeof v==='number')return isFinite(v)?v:null;var t=String(v==null?'':v).replace(/[^0-9.,-]/g,'');if(!/[0-9]/.test(t))return null;if(t.indexOf(',')>=0)t=t.replace(/\./g,'').replace(',','.');var n=Number(t);return isFinite(n)?n:null}
+  function dokument(o){
+    var pos=arr(o.positionen).map(function(p){var m=zahl(p.menge),e=cent(p.preis),g=cent(p.summe);return{oz:txt(p.nr,60),titel:txt(p.titel,200),name:txt(p.name,300)||txt(p.text,150).split('\n')[0]||'Position ohne Text',text:txt(p.text,6000),menge:m,einheit:txt(p.einheit,20),preisCt:e,summeCt:g!=null?g:(e!=null&&m!=null?Math.round(e*m):null)}});
+    var n=cent(o.netto),a=dart(o.art),nr=txt(o.nr,60);
+    return{art:a,nr:nr,datum:datum(o.datum),name:txt(o.name,200)||[ARTEN[a],nr].filter(Boolean).join(' '),kunde:txt(o.kunde,200),projekt:txt(o.projekt,200),status:txt(o.status,60),positionen:pos,summeCt:n!=null?n:pos.reduce(function(x,p){return x+(p.summeCt||0)},0),bruttoCt:cent(o.brutto)};
+  }
+  /* Antwort von Claude lesen: JSON als Datei oder eingefügter Text, auch mehrere Blöcke hintereinander. */
+  function paket(roh){
+    var t=String(roh||'').replace(/^\uFEFF/,''),bl=[],i=0;
+    while(i<t.length){var a=t.indexOf('{',i);if(a<0)break;var tief=0,q=false,e=-1,j;
+      for(j=a;j<t.length;j++){var c=t[j];if(q){if(c==='\\')j++;else if(c==='"')q=false}else if(c==='"')q=true;else if(c==='{')tief++;else if(c==='}'&&--tief===0){e=j;break}}
+      if(e<0){if(/"(kunden|leistungen|projekte|dokumente)"/.test(t.slice(a)))throw new Error('Der Text ist abgeschnitten. Bitte Claude, die Daten auf kleinere Dateien aufzuteilen.');break}
+      try{bl.push(JSON.parse(t.slice(a,e+1)))}catch(x){if(/"(kunden|leistungen|projekte|dokumente)"/.test(t.slice(a,e+1)))throw new Error('Die Daten sind nicht lesbar. Bitte Claude um gültiges JSON als Datei.')}
+      i=e+1}
+    var out={kunden:[],leistungen:[],projekte:[],dokumente:[]},da=false;
+    bl.forEach(function(d){if(!d||typeof d!=='object')return;['kunden','leistungen','projekte','dokumente'].forEach(function(k){if(Array.isArray(d[k]))da=true});
+      arr(d.kunden).forEach(function(o){var m={},r=KF.map(function(f,n){m[f[0]]=n;return o[f[0]]}),x=kunde(r,m);if(kname(x))out.kunden.push(x)});
+      arr(d.leistungen).forEach(function(o){var x={nr:txt(o.nr,60),name:txt(o.name,300)||txt(o.text,150).split('\n')[0],text:txt(o.text,6000),einheit:txt(o.einheit,20),gruppe:txt(o.gruppe,100),typ:/material|artikel/.test(norm(o.typ))?'material':'leistung',preisCt:cent(o.preis),ekCt:cent(o.ek)};if(x.name)out.leistungen.push(x)});
+      arr(d.projekte).forEach(function(o){var x=projekt(o);if(x.name)out.projekte.push(x)});
+      arr(d.dokumente).forEach(function(o){out.dokumente.push(dokument(o))})});
+    if(!da)throw new Error('Darin stehen keine Daten für das Büro. Kopiere den Auftrag noch einmal und füge die ganze Antwort ein.');
+    return out;
+  }
+  /* Passendes vorhandenes Projekt: sicher = gleiche Nummer oder gleicher Name, sonst nur ein Vorschlag. */
+  function treffer(x,alt){
+    var n=norm(x.name),ad=norm(x.adresse),f=function(g){return alt.filter(g)[0]};
+    var a=x.nr&&f(function(p){return p.pcNr&&norm(p.pcNr)===norm(x.nr)})||f(function(p){return n&&norm(p.name)===n});if(a)return{p:a,sicher:true};
+    var str=norm(String(x.adresse).split(',')[0]);
+    a=/\d/.test(str)&&str.length>5&&f(function(p){return norm(String(p.adresse||'').split(',')[0])===str||norm(p.name).indexOf(str)>=0});
+    if(!a&&n.length>5)a=f(function(p){var m=norm(p.name);return m.length>5&&(m.indexOf(n)>=0||n.indexOf(m)>=0)});
+    return a?{p:a,sicher:false}:null;
+  }
+  return{PF:PF,pstatus:pstatus,projekt:projekt,raeume:raeume,ARTEN:ARTEN,dokument:dokument,datum:datum,paket:paket,treffer:treffer,text:text,csv:csv,xlsx:xlsx,gaeb:gaeb,cent:cent,norm:norm,KF:KF,LF:LF,zuordnen:zuordnen,kunde:kunde,kname:kname,leistung:leistung,abgleich:abgleich,kkey:kkey,lkey:lkey};
 })();

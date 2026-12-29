@@ -59,7 +59,7 @@ input[type=file]{padding:12px}.steps{padding-left:20px;line-height:1.55;font-siz
 <div id='app'></div><div id='toast' role='status'></div><script src='buero-import.js'></script><script type='module'>
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,onSnapshot,setDoc,updateDoc,deleteDoc,writeBatch} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,onSnapshot,setDoc,updateDoc,deleteDoc,writeBatch,getDocs,getDoc} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 const firebaseConfig={apiKey:'AIzaSyAOM2mMPa3gqVrpJaRMBz0WU0BqsWARF4s',authDomain:'baustellen-5f0ff.firebaseapp.com',projectId:'baustellen-5f0ff',storageBucket:'baustellen-5f0ff.firebasestorage.app',messagingSenderId:'990117606779',appId:'1:990117606779:web:cd4ac7b4162e246d26b9de'};
 const app=initializeApp(firebaseConfig);const auth=getAuth(app);const db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
 const $=id=>document.getElementById(id);
@@ -76,8 +76,9 @@ const I={back:"<path d='M15 18l-6-6 6-6'/>",user:"<circle cx='12' cy='8' r='4'/>
 const ic=(n,s=22)=>`<svg width='${s}' height='${s}' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>${I[n]}</svg>`;
 const eur=c=>c==null?'':(c/100).toLocaleString('de-DE',{style:'currency',currency:'EUR'});
 const komma=c=>c==null?'':(c/100).toFixed(2).replace('.',',');
-const COL={kunden:'Kunden',leistungen:'Leistungen und Material',angebote:'Angebote'};
-let me=null,bereit=false,myUser=null,D={kunden:[],leistungen:[],angebote:[]},da={},gesperrt=false,unsub=[],V={s:'start'},Q='',IM=null;
+const dat=d=>d?d.split('-').reverse().join('.'):'';
+const COL={kunden:'Kunden',leistungen:'Leistungen und Material',angebote:'Angebote und Rechnungen'};
+let me=null,bereit=false,myUser=null,D={kunden:[],leistungen:[],angebote:[]},P=[],da={},gesperrt=false,unsub=[],V={s:'start'},Q='',IM=null;
 const vorschau=()=>['mitarbeiter','azubi','sub'].includes(lg('previewRole')||'');
 const admin=()=>!!myUser&&myUser.role==='admin'&&!vorschau();
 const lname=(a,b)=>String(a).localeCompare(String(b),'de',{numeric:true});
@@ -92,13 +93,13 @@ function render(){
   else if(!me)h=top('Büro')+leer('Nicht angemeldet','Bitte zuerst im Baustellenplaner anmelden.');
   else if(!admin())h=top('Büro')+leer('Nur für Admins',vorschau()?'Du siehst die App gerade in einer Vorschau. Stelle im Profil wieder auf „Admin“.':'Kunden und Preise sehen nur Admins.');
   else if(gesperrt)h=top('Büro')+`<div class='card hinw'><h3>In Firebase fehlt noch die neue Regel</h3><p class='mut'>Füge die komplette Firestore-Regel in Firebase ein und veröffentliche sie. Danach diese Seite neu öffnen.</p></div>`;
-  else h=({start,kunden:kundenS,kunde:kundeS,leistungen:leistS,leistung:leistF,angebote:angS,angebot:angF,import:impS}[V.s]||start)();
+  else h=({start,kunden:kundenS,kunde:kundeS,leistungen:leistS,leistung:leistF,angebote:angS,angebot:angF,import:impS,claude:claudeS}[V.s]||start)();
   $('app').innerHTML=h;
 }
 const zeile=(a,id,b,s,r)=>`<button class='kl' data-a='${a}' data-id='${esc(id)}'><span><b>${esc(b)}</b>${s?`<small>${esc(s)}</small>`:''}</span>${r?`<em>${esc(r)}</em>`:''}${ic('go',18)}</button>`;
 function start(){
   const k=(a,i,t,s)=>`<button class='big2' data-a='${a}'><span class='ico'>${ic(i)}</span><span style='flex:1'><b>${t}</b><span>${s}</span></span>${ic('go',18)}</button>`,n=(c,e,m)=>da[c]?D[c].length+' '+(D[c].length===1?e:m):'Wird geladen …';
-  return top('Büro','Nur für Admins sichtbar')+`<main>${k('kunden','user','Kunden',n('kunden','Kunde','Kunden'))}${k('leistungen','liste','Leistungen und Material',n('leistungen','Eintrag mit Preis','Einträge mit Preisen'))}${k('angebote','doc','Angebote aus Plancraft',n('angebote','Angebot','Angebote'))}<div class='sec'><span>Daten</span></div>${k('import','imp','Aus Plancraft einfügen','CSV, Excel oder GAEB einlesen')}${k('sichern','exp','Sicherung herunterladen','Alles aus dem Büro als Datei')}<p class='mut'>Rechnungen schreibt ihr weiter in Plancraft.</p></main>`;
+  return top('Büro','Nur für Admins sichtbar')+`<main>${k('kunden','user','Kunden',n('kunden','Kunde','Kunden'))}${k('leistungen','liste','Leistungen und Material',n('leistungen','Eintrag mit Preis','Einträge mit Preisen'))}${k('angebote','doc','Angebote und Rechnungen',n('angebote','Dokument','Dokumente'))}<div class='sec'><span>Daten</span></div>${k('claude','imp','Mit Claude aus Plancraft kopieren','Kunden, Preise, Projekte, Angebote, Rechnungen')}${k('import','doc','Datei einlesen','CSV, Excel oder GAEB')}${k('sichern','exp','Sicherung herunterladen','Alles aus dem Büro als Datei')}<p class='mut'>Rechnungen schreibt ihr weiter in Plancraft.</p></main>`;
 }
 const suche=p=>`<input class='such' id='such' type='search' placeholder='${p}' value='${esc(Q)}' autocomplete='off' aria-label='Suchen'>`;
 const trifft=(...f)=>{const w=Q.toLowerCase().split(/\s+/).filter(Boolean),t=f.join(' ').toLowerCase();return w.every(x=>t.includes(x))};
@@ -107,11 +108,11 @@ function listeHtml(){
   let l,z;
   if(V.s==='kunden'){l=D.kunden.filter(x=>trifft(B.kname(x),x.vorname,x.nachname,x.strasse,x.plz,x.ort,x.email,x.telefon,x.mobil,x.kundennr)).sort((a,b)=>lname(B.kname(a),B.kname(b)));z=x=>zeile('kunde',x.id,B.kname(x)||'Ohne Namen',[x.strasse,[x.plz,x.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '))}
   else if(V.s==='leistungen'){l=D.leistungen.filter(x=>trifft(x.name,x.nr,x.gruppe,x.text)).sort((a,b)=>lname(a.name,b.name));z=x=>zeile('leistung',x.id,x.name,[x.typ==='material'?'Material':'Leistung',x.nr,x.gruppe].filter(Boolean).join(' · '),x.preisCt==null?'ohne Preis':eur(x.preisCt)+(x.einheit?' / '+x.einheit:''))}
-  else{l=D.angebote.filter(x=>trifft(x.name)).sort((a,b)=>(b.am||0)-(a.am||0));z=x=>zeile('angebot',x.id,x.name,(x.positionen||[]).length+' Positionen',x.summeCt?eur(x.summeCt):'')}
-  return l.length?`<div class='liste'>${l.slice(0,MAXZ).map(z).join('')}</div>${l.length>MAXZ?`<p class='mut'>${MAXZ} von ${l.length} werden gezeigt. Mit der Suche findest du den Rest.</p>`:''}`:leer(Q?'Nichts gefunden':'Noch nichts da',Q?'Versuch es mit einem anderen Begriff.':'Über „Aus Plancraft einfügen“ kommen deine Daten hier rein.');
+  else{l=D.angebote.filter(x=>trifft(x.name,x.nr,x.kunde,x.projekt,B.ARTEN[x.art||'angebot'])).sort((a,b)=>String(b.datum||'').localeCompare(String(a.datum||''))||(b.am||0)-(a.am||0));z=x=>zeile('angebot',x.id,x.name,[B.ARTEN[x.art||'angebot'],x.nr,dat(x.datum),x.kunde].filter(Boolean).join(' · '),x.summeCt?eur(x.summeCt):'')}
+  return l.length?`<div class='liste'>${l.slice(0,MAXZ).map(z).join('')}</div>${l.length>MAXZ?`<p class='mut'>${MAXZ} von ${l.length} werden gezeigt. Mit der Suche findest du den Rest.</p>`:''}`:leer(Q?'Nichts gefunden':'Noch nichts da',Q?'Versuch es mit einem anderen Begriff.':'Über „Mit Claude aus Plancraft kopieren“ oder „Datei einlesen“ kommen deine Daten hier rein.');
 }
-const listS=(t,p,neu,nt)=>top(t)+`<main>${suche(p)}${neu?`<button class='btn voll' style='margin:0 0 12px' data-a='${neu}'>${ic('plus',18)} ${nt}</button>`:''}<div id='liste'>${listeHtml()}</div><button class='btn voll' data-a='import'>${ic('imp',18)} Aus Plancraft einfügen</button></main>`;
-const kundenS=()=>listS('Kunden','Name, Ort oder Nummer suchen','kundeNeu','Neuer Kunde'),leistS=()=>listS('Leistungen und Material','Bezeichnung oder Nummer suchen','leistungNeu','Neuer Eintrag'),angS=()=>listS('Angebote','Angebot suchen');
+const listS=(t,p,neu,nt)=>top(t)+`<main>${suche(p)}${neu?`<button class='btn voll' style='margin:0 0 12px' data-a='${neu}'>${ic('plus',18)} ${nt}</button>`:''}<div id='liste'>${listeHtml()}</div><button class='btn voll' data-a='import'>${ic('imp',18)} Datei einlesen</button></main>`;
+const kundenS=()=>listS('Kunden','Name, Ort oder Nummer suchen','kundeNeu','Neuer Kunde'),leistS=()=>listS('Leistungen und Material','Bezeichnung oder Nummer suchen','leistungNeu','Neuer Eintrag'),angS=()=>listS('Angebote und Rechnungen','Nummer, Kunde oder Projekt suchen');
 const feld=(id,l,v,x='')=>`<label for='f_${id}'>${l}</label><input id='f_${id}' value='${esc(v||'')}' maxlength='200' ${x}>`;
 const KFELD=['kundennr','firma','anrede','vorname','nachname','strasse','plz','ort','land','email','telefon','mobil','ustId','leitwegId'];
 const weg='<div class="empty"><b>Nicht gefunden</b>Der Eintrag wurde gelöscht.</div>';
@@ -129,34 +130,39 @@ function leistF(){
 }
 function angF(){
   const x=D.angebote.find(q=>q.id===V.id);if(!x)return top('Angebot')+weg;let t=null;
-  return top(esc(x.name),(x.positionen||[]).length+' Positionen')+`<main><div class='card'>${(x.positionen||[]).map(p=>{const k=p.titel&&p.titel!==t?`<div class='sec'><span>${esc(p.titel)}</span></div>`:'';t=p.titel;return k+`<div class='pos'><div class='rw'><b>${esc([p.oz,p.name].filter(Boolean).join(' '))}</b></div>${p.text?`<details><summary class='mut'>Beschreibung</summary><div class='mut' style='white-space:pre-wrap'>${esc(p.text)}</div></details>`:''}<div class='rw mut'><span>${p.menge==null?'':esc(p.menge.toLocaleString('de-DE'))+' '+esc(p.einheit)}${p.preisCt==null?'':' × '+eur(p.preisCt)}</span><b>${eur(p.summeCt)}</b></div></div>`}).join('')}${x.summeCt?`<div class='pos rw' style='justify-content:space-between'><b>Summe aller Positionen netto</b><b>${eur(x.summeCt)}</b></div><p class='mut'>Rabatte sowie Wahl- und Bedarfspositionen sind nicht herausgerechnet. Es gilt das Angebot aus Plancraft.</p>`:''}</div><button class='btn voll rot' data-a='del' data-c='angebote'>Angebot löschen</button></main>`;
+  const kv=[['Art',B.ARTEN[x.art||'angebot']],['Nummer',x.nr],['Datum',dat(x.datum)],['Kunde',x.kunde],['Projekt',x.projekt],['Status in Plancraft',x.status],['Brutto',eur(x.bruttoCt)]].filter(q=>q[1]),an=(x.art||'angebot')==='angebot'||x.art==='auftrag';
+  return top(esc(x.name),(x.positionen||[]).length+' Positionen')+`<main><div class='card'>${kv.map(q=>`<div class='rw' style='justify-content:space-between;padding:4px 0'><span class='mut'>${q[0]}</span><b style='text-align:right'>${esc(q[1])}</b></div>`).join('')}${an&&(x.positionen||[]).length?`<button class='btn p voll' data-a='angProj'>Projekt daraus anlegen</button>`:''}</div><div class='card'>${(x.positionen||[]).map(p=>{const k=p.titel&&p.titel!==t?`<div class='sec'><span>${esc(p.titel)}</span></div>`:'';t=p.titel;return k+`<div class='pos'><div class='rw'><b>${esc([p.oz,p.name].filter(Boolean).join(' '))}</b></div>${p.text?`<details><summary class='mut'>Beschreibung</summary><div class='mut' style='white-space:pre-wrap'>${esc(p.text)}</div></details>`:''}<div class='rw mut'><span>${p.menge==null?'':esc(p.menge.toLocaleString('de-DE'))+' '+esc(p.einheit)}${p.preisCt==null?'':' × '+eur(p.preisCt)}</span><b>${eur(p.summeCt)}</b></div></div>`}).join('')}${x.summeCt?`<div class='pos rw' style='justify-content:space-between'><b>Summe netto</b><b>${eur(x.summeCt)}</b></div><p class='mut'>Rabatte sowie Wahl- und Bedarfspositionen sind nicht herausgerechnet. Es gilt das Dokument aus Plancraft.</p>`:''}</div><button class='btn voll rot' data-a='del' data-c='angebote'>Hier löschen</button></main>`;
 }
 /* ---------- Import ---------- */
 function impS(){
-  if(IM&&IM.fertig)return top('Fertig')+`<main><div class='card'><h3>Eingefügt</h3><p class='mut'>${esc(IM.fertig)}</p><button class='btn p voll' data-a='${IM.ziel}'>${COL[IM.ziel]} ansehen</button><button class='btn voll' data-a='impNeu'>Weitere Datei einlesen</button></div></main>`;
+  if(IM&&IM.paket)return paketS();
+  if(IM&&IM.fertig)return top('Fertig')+`<main><div class='card'><h3>Eingefügt</h3><p class='mut' style='white-space:pre-wrap'>${esc(IM.fertig)}</p>${IM.ziel==='projekte'?`<button class='btn p voll' data-a='app'>Zu den Baustellen</button>`:`<button class='btn p voll' data-a='${IM.ziel}'>${COL[IM.ziel]} ansehen</button>`}<button class='btn voll' data-a='impNeu'>Weitere Datei einlesen</button></div></main>`;
   if(IM&&IM.gaeb)return gaebS();if(IM&&IM.rows)return mapS();
   const g={};['kunden','leistungen','angebote'].forEach(c=>D[c].forEach(x=>{if(x.imp){const k=c+'|'+x.imp;g[k]=g[k]||{c,imp:x.imp,n:0,datei:x.impDatei||''};g[k].n++}}));const gl=Object.values(g).sort((a,b)=>b.imp-a.imp);
-  return top('Aus Plancraft einfügen')+`<main><div class='card'><h3>Was möchtest du einlesen?</h3><label class='opt'><input type='radio' name='iz' value='kunden' ${V.z!=='leistungen'&&V.z!=='gaeb'?'checked':''}>Kunden (CSV oder Excel)</label><label class='opt'><input type='radio' name='iz' value='leistungen' ${V.z==='leistungen'?'checked':''}>Leistungen und Material (CSV oder Excel)</label><label class='opt'><input type='radio' name='iz' value='gaeb' ${V.z==='gaeb'?'checked':''}>Angebot (GAEB-Datei X80 bis X86)</label><label for='datei'>Datei wählen</label><input type='file' id='datei'><p class='mut' style='margin-top:8px'>Erst kommt eine Vorschau. Gespeichert wird nur, wenn du es bestätigst.</p></div>
+  P.forEach(x=>{if(x.imp){const e=gl.find(q=>q.c==='projekte'&&q.imp===x.imp);if(e)e.n++;else gl.push({c:'projekte',imp:x.imp,n:1,datei:x.impDatei||''})}});gl.sort((a,b)=>b.imp-a.imp);
+  return top('Datei einlesen')+`<main><div class='card'><h3>Was möchtest du einlesen?</h3><label class='opt'><input type='radio' name='iz' value='kunden' ${!['leistungen','gaeb','projekte'].includes(V.z)?'checked':''}>Kunden (CSV oder Excel)</label><label class='opt'><input type='radio' name='iz' value='leistungen' ${V.z==='leistungen'?'checked':''}>Leistungen und Material (CSV oder Excel)</label><label class='opt'><input type='radio' name='iz' value='projekte' ${V.z==='projekte'?'checked':''}>Projekte (CSV oder Excel)</label><label class='opt'><input type='radio' name='iz' value='gaeb' ${V.z==='gaeb'?'checked':''}>Angebot (GAEB-Datei X80 bis X86)</label><label for='datei'>Datei wählen</label><input type='file' id='datei'><p class='mut' style='margin-top:8px'>Erst kommt eine Vorschau. Gespeichert wird nur, wenn du es bestätigst.</p></div>
   <div class='card'><details><summary>So bekommst du die Dateien aus Plancraft</summary><ol class='steps' style='margin-top:8px'><li><b>Kunden:</b> „Kontakte“ öffnen, auf das Symbol neben „Neuer Kontakt“ tippen, dann „Kontakte exportieren“.</li><li><b>Angebote:</b> Projekt und Angebot öffnen, oben auf den Export-Pfeil tippen und ein GAEB-Format mit Preisen wählen, zum Beispiel X80.</li><li><b>Leistungen und Material:</b> Dafür gibt es in Plancraft keinen bekannten Export. Leistungen kommen mit den Angeboten herein, oder du nutzt eine eigene Excel-Liste.</li></ol></details></div>
-  ${gl.length?`<div class='sec'><span>Bisher eingelesen</span></div><div class='liste'>${gl.map(x=>`<div class='kl'><span><b>${x.n} ${COL[x.c]}</b><small>${new Date(x.imp).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}${x.datei?' · '+esc(x.datei):''}</small></span><button class='btn' data-a='impWeg' data-c='${x.c}' data-imp='${x.imp}'>Rückgängig</button></div>`).join('')}</div>`:''}</main>`;
+  ${gl.length?`<div class='sec'><span>Bisher eingelesen</span></div><div class='liste'>${gl.map(x=>`<div class='kl'><span><b>${x.n} ${COL[x.c]||'Projekte'}</b><small>${new Date(x.imp).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}${x.datei?' · '+esc(x.datei):''}</small></span><button class='btn' data-a='impWeg' data-c='${x.c}' data-imp='${x.imp}'>Rückgängig</button></div>`).join('')}</div>`:''}</main>`;
 }
-const felder=()=>IM.ziel==='kunden'?B.KF:B.LF;
+const felder=()=>({kunden:B.KF,projekte:B.PF})[IM.ziel]||B.LF;
+const plist=()=>IM.rows.slice(1).map(r=>{const o={};B.PF.forEach(f=>o[f[0]]=IM.map[f[0]]>=0?r[IM.map[f[0]]]:'');return B.projekt(o)}).filter(x=>x.name);
 function plan(){
   const k=IM.ziel==='kunden',l=IM.rows.slice(1).map(r=>k?B.kunde(r,IM.map):B.leistung(r,IM.map)),gut=l.filter(x=>k?B.kname(x):x.name);
   const p=B.abgleich(gut,D[IM.ziel],k?B.kkey:B.lkey);if(!k)p.neu.forEach(x=>{x.typ=x.typ||IM.typ});p.ohne=l.length-gut.length;p.gut=gut;p.ohnePreis=k?0:gut.filter(x=>x.preisCt==null).length;return p;
 }
 function planHtml(){
+  if(IM.ziel==='projekte'){const l=plist();return `<h3>Vorschau</h3><p class='mut'>${l.length} Projekte erkannt. Im nächsten Schritt wählst du, was damit passiert.</p><div class='vor'><table><tr><th>Projekt</th><th>Kunde</th><th>Adresse</th></tr>${l.slice(0,8).map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.kunde)}</td><td>${esc(x.adresse)}</td></tr>`).join('')}</table></div>`}
   const p=IM.plan=plan(),k=IM.ziel==='kunden',z=(n,t)=>`<div><b>${n}</b><span class='mut'>${t}</span></div>`;
   const sp=k?[['Name',x=>B.kname(x)],['Straße',x=>x.strasse],['PLZ',x=>x.plz],['Ort',x=>x.ort],['E-Mail',x=>x.email]]:[['Bezeichnung',x=>x.name],['Einheit',x=>x.einheit],['Verkauf',x=>eur(x.preisCt)],['Einkauf',x=>eur(x.ekCt)],['Nummer',x=>x.nr]];
   return `<h3>Vorschau</h3><div class='zahl'>${z(p.neu.length,'neu')}${z(p.anders.length,'werden ergänzt oder geändert')}${z(p.gleich,'schon da')}${p.ohne?z(p.ohne,'ohne Namen, werden ausgelassen'):''}${p.ohnePreis?z(p.ohnePreis,'ohne Preis'):''}</div>${p.gut.length?`<div class='vor'><table><tr>${sp.map(s=>`<th>${s[0]}</th>`).join('')}</tr>${p.gut.slice(0,8).map(x=>`<tr>${sp.map(s=>`<td>${esc(s[1](x)||'')}</td>`).join('')}</tr>`).join('')}</table></div>${p.gut.length>8?`<p class='mut'>Die ersten 8 von ${p.gut.length}.</p>`:''}`:`<p class='mut'>Es ist noch kein Name zugeordnet. Wähle oben die richtige Spalte.</p>`}`;
 }
 function mapS(){
   const kopf=IM.rows[0],bsp=i=>{const r=IM.rows.slice(1).find(q=>String(q[i]==null?'':q[i]).trim());return r?String(r[i]).slice(0,40):''},benutzt=new Set(Object.values(IM.map)),rest=kopf.filter((h,i)=>!benutzt.has(i)&&String(h).trim()&&bsp(i));
-  return top('Spalten prüfen',esc(IM.datei))+`<main><div class='card'><h3>Passt die Zuordnung?</h3><p class='mut' style='margin-bottom:8px'>Links steht unser Feld, rechts die Spalte aus deiner Datei.</p>${felder().map(f=>`<div class='map'><label for='m_${f[0]}'>${f[1]}<small id='b_${f[0]}'>${esc(IM.map[f[0]]>=0?bsp(IM.map[f[0]]):'')}</small></label><select id='m_${f[0]}' data-map='${f[0]}'><option value='-1'>– nicht übernehmen –</option>${kopf.map((h,i)=>`<option value='${i}' ${IM.map[f[0]]===i?'selected':''}>${esc(String(h).trim()||'Spalte '+(i+1))}</option>`).join('')}</select></div>`).join('')}${IM.ziel==='leistungen'?`<div class='map'><label for='m_art'>Wenn keine Art dabeisteht</label><select id='m_art' data-art='1'><option value='leistung'>Leistung</option><option value='material' ${IM.typ==='material'?'selected':''}>Material</option></select></div>`:''}</div>${rest.length?`<p class='mut' style='margin-bottom:12px'>Nicht übernommen: ${rest.map(esc).join(', ')}</p>`:''}<div class='card' id='plan'>${planHtml()}</div><button class='btn p voll' data-a='impGo'>Jetzt einfügen</button><button class='btn voll' data-a='impNeu'>Abbrechen</button></main>`;
+  return top('Spalten prüfen',esc(IM.datei))+`<main><div class='card'><h3>Passt die Zuordnung?</h3><p class='mut' style='margin-bottom:8px'>Links steht unser Feld, rechts die Spalte aus deiner Datei.</p>${felder().map(f=>`<div class='map'><label for='m_${f[0]}'>${f[1]}<small id='b_${f[0]}'>${esc(IM.map[f[0]]>=0?bsp(IM.map[f[0]]):'')}</small></label><select id='m_${f[0]}' data-map='${f[0]}'><option value='-1'>– nicht übernehmen –</option>${kopf.map((h,i)=>`<option value='${i}' ${IM.map[f[0]]===i?'selected':''}>${esc(String(h).trim()||'Spalte '+(i+1))}</option>`).join('')}</select></div>`).join('')}${IM.ziel==='leistungen'?`<div class='map'><label for='m_art'>Wenn keine Art dabeisteht</label><select id='m_art' data-art='1'><option value='leistung'>Leistung</option><option value='material' ${IM.typ==='material'?'selected':''}>Material</option></select></div>`:''}</div>${rest.length?`<p class='mut' style='margin-bottom:12px'>Nicht übernommen: ${rest.map(esc).join(', ')}</p>`:''}<div class='card' id='plan'>${planHtml()}</div><button class='btn p voll' data-a='impGo'>${IM.ziel==='projekte'?'Weiter':'Jetzt einfügen'}</button><button class='btn voll' data-a='impNeu'>Abbrechen</button></main>`;
 }
 function gaebS(){
   const g=IM.gaeb,mp=g.positionen.filter(x=>x.preisCt!=null).length;
-  return top('Angebot prüfen',esc(IM.datei))+`<main><div class='card'>${feld('gname','Name des Angebots',IM.name)}<div class='zahl'><div><b>${g.positionen.length}</b><span class='mut'>Positionen</span></div><div><b>${mp}</b><span class='mut'>mit Preis</span></div>${g.summeCt?`<div><b>${eur(g.summeCt)}</b><span class='mut'>Summe netto</span></div>`:''}</div>${mp?'':`<p class='mut hinw'>Diese Datei enthält keine Preise. Exportiere das Angebot in Plancraft in einem GAEB-Format mit Preisen.</p>`}<div class='vor'><table><tr><th>Nr.</th><th>Position</th><th>Menge</th><th>Preis</th></tr>${g.positionen.slice(0,8).map(p=>`<tr><td>${esc(p.oz)}</td><td>${esc(p.name)}</td><td>${p.menge==null?'':esc(p.menge.toLocaleString('de-DE')+' '+p.einheit)}</td><td>${eur(p.preisCt)}</td></tr>`).join('')}</table></div></div><label class='opt'><input type='checkbox' id='g_ang' checked>Als Angebot ablegen</label><label class='opt'><input type='checkbox' id='g_lei' ${mp?'checked':''}>Positionen in die Preisliste übernehmen</label><p class='mut'>Was es in der Preisliste schon gibt, bleibt unverändert, auch der Preis.</p><button class='btn p voll' data-a='gaebGo'>Jetzt einfügen</button><button class='btn voll' data-a='impNeu'>Abbrechen</button></main>`;
+  return top('Angebot prüfen',esc(IM.datei))+`<main><div class='card'>${feld('gname','Name des Angebots',IM.name)}<div class='zahl'><div><b>${g.positionen.length}</b><span class='mut'>Positionen</span></div><div><b>${mp}</b><span class='mut'>mit Preis</span></div>${g.summeCt?`<div><b>${eur(g.summeCt)}</b><span class='mut'>Summe netto</span></div>`:''}</div>${mp?'':`<p class='mut hinw'>Diese Datei enthält keine Preise. Exportiere das Angebot in Plancraft in einem GAEB-Format mit Preisen.</p>`}<div class='vor'><table><tr><th>Nr.</th><th>Position</th><th>Menge</th><th>Preis</th></tr>${g.positionen.slice(0,8).map(p=>`<tr><td>${esc(p.oz)}</td><td>${esc(p.name)}</td><td>${p.menge==null?'':esc(p.menge.toLocaleString('de-DE')+' '+p.einheit)}</td><td>${eur(p.preisCt)}</td></tr>`).join('')}</table></div></div><label class='opt'><input type='checkbox' id='g_ang' checked>Als Angebot ablegen</label><label class='opt'><input type='checkbox' id='g_lei' ${mp?'checked':''}>Positionen in die Preisliste übernehmen</label><label class='opt'><input type='checkbox' id='g_pro'>Als Projekt anlegen (ohne Preise)</label><p class='mut'>Was es in der Preisliste schon gibt, bleibt unverändert, auch der Preis.</p><button class='btn p voll' data-a='gaebGo'>Jetzt einfügen</button><button class='btn voll' data-a='impNeu'>Abbrechen</button></main>`;
 }
 async function datei(f){
   const z=(document.querySelector('[name=iz]:checked')||{}).value||'kunden';V.z=z;
@@ -175,10 +181,15 @@ async function datei(f){
     }else{
       const rows=zipD?await B.xlsx(buf):B.csv(B.text(buf));
       if(rows.length<2)throw new Error('In der Datei stehen keine Daten unter der Kopfzeile.');if(rows.length>20001)throw new Error('Mehr als 20.000 Zeilen gehen nicht auf einmal.');
-      IM={ziel:z,rows,datei:f.name,typ:'leistung',map:B.zuordnen(rows[0],z==='kunden'?B.KF:B.LF)};
+      IM={ziel:z,rows,datei:f.name,typ:'leistung',map:B.zuordnen(rows[0],({kunden:B.KF,projekte:B.PF})[z]||B.LF)};
     }
     render();scrollTo(0,0);
   }catch(e){console.error(e);alert(e.message||'Die Datei ist nicht lesbar.');render()}
+}
+async function pdateien(fs){
+  const z={kunden:[],leistungen:[],projekte:[],dokumente:[]};
+  for(const f of fs){try{if(f.size>25e6)throw new Error('Die Datei ist zu groß.');const p=B.paket(B.text(await f.arrayBuffer()));Object.keys(z).forEach(k=>z[k].push(...p[k]))}catch(e){alert(f.name+': '+(e.message||'nicht lesbar')+'\n\nEs wurde nichts gespeichert.');render();return}}
+  paketStart(z,fs.length===1?fs[0].name:fs.length+' Dateien');
 }
 let laeuft=false;
 async function schreiben(ops){
@@ -187,6 +198,7 @@ async function schreiben(ops){
 }
 async function einmal(f){if(laeuft)return;laeuft=true;try{await f()}catch(e){fail(e)}finally{laeuft=false}}
 async function impGo(){
+  if(IM.ziel==='projekte'){const l=plist();if(!l.length){alert('Es ist noch kein Projektname zugeordnet.');return}paketStart({projekte:l},IM.datei);return}
   const p=IM.plan,c=IM.ziel,t=Date.now();if(!da[c]){alert('Bitte kurz warten, bis die vorhandenen Daten geladen sind.');return}
   if(!p.neu.length&&!p.anders.length){alert('Es gibt nichts Neues einzufügen.');return}
   if(p.anders.length&&!confirm(p.anders.length+' vorhandene Einträge werden mit den Angaben aus der Datei ergänzt oder geändert. Das lässt sich nicht rückgängig machen.\n\nWeiter?'))return;
@@ -194,19 +206,104 @@ async function impGo(){
   IM={ziel:c,fertig:p.neu.length+' neu, '+p.anders.length+' ergänzt oder geändert, '+p.gleich+' waren schon da.'};render();scrollTo(0,0);
 }
 async function gaebGo(){
-  const g=IM.gaeb,t=Date.now(),name=$('f_gname').value.trim(),a=$('g_ang').checked,l=$('g_lei').checked,m={imp:t,impDatei:IM.datei.slice(0,100),am:t},ops=[],txt=[];
-  if(!a&&!l){alert('Bitte mindestens eins ankreuzen.');return}if(a&&!name){alert('Bitte einen Namen eintragen.');return}
+  const g=IM.gaeb,t=Date.now(),name=$('f_gname').value.trim(),a=$('g_ang').checked,l=$('g_lei').checked,pr=$('g_pro').checked,m={imp:t,impDatei:IM.datei.slice(0,100),am:t},ops=[],txt=[];
+  if(!a&&!l&&!pr){alert('Bitte mindestens eins ankreuzen.');return}if((a||pr)&&!name){alert('Bitte einen Namen eintragen.');return}
   if(!da.leistungen||!da.angebote){alert('Bitte kurz warten, bis die vorhandenen Daten geladen sind.');return}
   if(a){if(new Blob([JSON.stringify(g.positionen)]).size>9e5){alert('Das Angebot ist zu groß zum Ablegen. Nimm den Haken bei „Als Angebot ablegen“ weg, dann kommen nur die Positionen in die Preisliste.');return}
-    if(D.angebote.some(x=>x.name===name)&&!confirm('Ein Angebot „'+name+'“ gibt es schon. Trotzdem noch einmal ablegen?'))return;ops.push(b=>b.set(doc(collection(db,'angebote')),{name,positionen:g.positionen,summeCt:g.summeCt,...m}));txt.push('Angebot abgelegt')}
+    if(D.angebote.some(x=>x.name===name)&&!confirm('Ein Angebot „'+name+'“ gibt es schon. Trotzdem noch einmal ablegen?'))return;ops.push(b=>b.set(doc(collection(db,'angebote')),{art:'angebot',name,positionen:g.positionen,summeCt:g.summeCt,...m}));txt.push('Angebot abgelegt')}
   if(l){const p=B.abgleich(g.positionen.map(x=>({nr:'',name:x.name,text:x.text,einheit:x.einheit,preisCt:x.preisCt,ekCt:null,gruppe:x.titel.slice(0,100),typ:'leistung'})),D.leistungen,x=>['a'+B.norm(x.name)+'|'+B.norm(x.einheit)+'|'+B.norm(x.text).slice(0,200)]);p.neu.forEach(x=>ops.push(b=>b.set(doc(collection(db,'leistungen')),{...x,...m})));txt.push(p.neu.length+' Leistungen neu, '+(p.anders.length+p.gleich)+' waren schon da')}
-  if(ops.length)await schreiben(ops);IM={ziel:a?'angebote':'leistungen',fertig:txt.join(', ')+'.'};render();scrollTo(0,0);
+  if(ops.length)await schreiben(ops);if(pr){if(txt.length)toast(txt.join(', '));paketStart({projekte:[B.projekt({name,status:'geplant',raeume:B.raeume(g.positionen)})]},IM.datei);return}IM={ziel:a?'angebote':'leistungen',fertig:txt.join(', ')+'.'};render();scrollTo(0,0);
+}
+/* ---------- Mit Claude aus Plancraft kopieren ---------- */
+const REGELN='Regeln: Nutze nur Daten aus plancraft und erfinde nichts. Was fehlt, bleibt ein leerer Text "". Preise sind netto als Zahl mit Punkt, zum Beispiel 12.5, unbekannte Preise sind null. Ändere in plancraft nichts. Hole wirklich alle Einträge, auch wenn du dafür oft nachladen musst. Speichere das Ergebnis als Datei mit der Endung .json zum Herunterladen, genau in diesem Aufbau. Wird es zu viel, mach mehrere Dateien mit dem gleichen Aufbau und arbeite weiter, bis alles drin ist. Geht keine Datei, gib das JSON in einem Codeblock aus. Schreib am Ende: wie viele Einträge es in plancraft gibt, wie viele in den Dateien stehen und was du nicht lesen konntest.';
+const AUF=[
+ ['kunden','1. Kunden','Namen, Adressen, Telefon, E-Mail','Hole aus meinem plancraft-Konto alle Kunden und Kontakte.\n\nAufbau: {"kunden":[{"kundennr":"","firma":"","anrede":"","vorname":"","nachname":"","strasse":"Straße und Hausnummer","plz":"","ort":"","land":"","email":"","telefon":"","mobil":"","ustId":"","leitwegId":"","notiz":""}]}\n\nBei Privatkunden bleibt firma leer.'],
+ ['leistungen','2. Leistungen und Material','Mit Verkaufs- und Einkaufspreis','Hole aus meinem plancraft-Konto alle eigenen Leistungen und Materialien aus den Stammdaten. Große Händlerkataloge (DATANORM) lass weg.\n\nAufbau: {"leistungen":[{"typ":"leistung oder material","nr":"","name":"Kurztext","text":"Beschreibung","einheit":"m²","preis":0.0,"ek":0.0,"gruppe":""}]}\n\npreis ist der Verkaufspreis pro Einheit, ek der Einkaufspreis.'],
+ ['projekte','3. Projekte','Mit Kunde, Adresse, Räumen und Aufgaben','Hole aus meinem plancraft-Konto alle Projekte.\n\nAufbau: {"projekte":[{"nr":"Projektnummer","name":"","kunde":"Firma oder Vor- und Nachname","kundennr":"","strasse":"Baustellenadresse","plz":"","ort":"","status":"geplant, bestaetigt, inarbeit, beendet oder abgelehnt","raeume":[{"name":"Raum oder Abschnitt","aufgaben":["Arbeitsschritt mit Menge"]}]}]}\n\nraeume füllst du nur bei Projekten, die nicht beendet oder abgelehnt sind: Nimm die Auftragsbestätigung oder sonst das neueste Angebot. Die Abschnitte werden zu raeume, die Positionen zu aufgaben. Schreib dort auf keinen Fall Preise hinein, das sehen auch die Mitarbeiter.'],
+ ['angebote','4. Angebote','Mit allen Positionen und Preisen','Hole aus meinem plancraft-Konto alle Angebote und Auftragsbestätigungen mit allen Positionen.\n\nAufbau: {"dokumente":[{"art":"angebot oder auftrag","nr":"","datum":"JJJJ-MM-TT","name":"Titel","kunde":"","projekt":"Projektname","status":"","netto":0.0,"brutto":0.0,"positionen":[{"nr":"1.1","titel":"Abschnitt","name":"Kurztext","text":"Beschreibung","menge":0.0,"einheit":"m²","preis":0.0,"summe":0.0}]}]}\n\nHöchstens 20 Dokumente pro Datei. Die neuesten zuerst.'],
+ ['rechnungen','5. Rechnungen','Als Liste zum Nachschlagen','Hole aus meinem plancraft-Konto alle fertigen Rechnungen, auch Abschlags-, Schluss- und Stornorechnungen, ohne Entwürfe.\n\nAufbau: {"dokumente":[{"art":"rechnung, abschlag, schluss oder storno","nr":"","datum":"JJJJ-MM-TT","name":"Titel","kunde":"","projekt":"Projektname","status":"","netto":0.0,"brutto":0.0,"positionen":[]}]}']];
+function claudeS(){
+  return top('Mit Claude kopieren','Aus Plancraft ins Büro')+`<main><div class='card'><h3>So geht es</h3><ol class='steps'><li>In Claude muss Plancraft verbunden sein.</li><li>Tippe unten auf „Kopieren“ und füge den Auftrag in Claude ein. Am besten für jeden Auftrag einen neuen Chat.</li><li>Lade die Dateien herunter, die Claude erstellt.</li><li>Wähle sie hier aus. Vor dem Speichern kommt eine Vorschau.</li></ol></div>
+  <div class='sec'><span>Aufträge für Claude</span></div><div class='liste'>${AUF.map(a=>`<div class='kl'><span><b>${a[1]}</b><small>${a[2]}</small></span><button class='btn' data-a='auftrag' data-id='${a[0]}' aria-label='Auftrag ${a[1]} kopieren'>Kopieren</button></div>`).join('')}</div><p class='mut' style='margin-bottom:12px'>Bitte in dieser Reihenfolge. Dann finden die Projekte gleich ihren Kunden.</p>
+  <div class='card'><h3>Antwort von Claude einfügen</h3><label for='pdatei'>Dateien wählen, auch mehrere</label><input type='file' id='pdatei' multiple><label for='ptext'>Oder den Text hier einfügen</label><textarea id='ptext' placeholder='{ … }'></textarea><button class='btn p voll' data-a='ptextGo'>Text prüfen</button></div></main>`;
+}
+async function kopiere(t){try{await navigator.clipboard.writeText(t);return true}catch(e){const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(x){}a.remove();return ok}}
+/* Aus einer Datei oder einem Angebot: erst Vorschau, dann speichern. */
+function paketStart(p,datei){
+  if(!da.projekte||!da.kunden||!da.leistungen||!da.angebote){alert('Bitte kurz warten, bis die vorhandenen Daten geladen sind.');return}
+  const x={kunden:[],leistungen:[],projekte:[],dokumente:[],...p},weg=new Set(),da2=new Set();
+  /* gleiche Projekte aus mehreren Dateien nur einmal */
+  x.projekte=x.projekte.filter(q=>{const k=B.norm(q.nr)+'|'+B.norm(q.name)+'|'+B.norm(q.adresse);if(da2.has(k))return false;da2.add(k);return true});
+  /* Sichere Treffer zuerst vergeben, danach die Vorschläge. */
+  const w=x.projekte.map(()=>null);
+  [true,false].forEach(si=>x.projekte.forEach((q,i)=>{if(w[i])return;const t=B.treffer(q,P.filter(z=>!weg.has(z.id)));if(t&&t.sicher===si){w[i]={z:t.p.id,pruef:!si};weg.add(t.p.id)}}));
+  x.projekte.forEach((q,i)=>{if(!w[i])w[i]={z:['beendet','abgelehnt'].includes(q.status)?'weg':'neu'}});
+  IM={paket:x,wahl:w,datei:String(datei||'')};if(V.s!=='import')geh('import');else{render();scrollTo(0,0)}
+}
+const dkey=x=>[(x.art||'angebot')+'|'+(x.nr?'n'+B.norm(x.nr):'a'+B.norm(x.name)+'|'+B.norm(x.kunde)+'|'+(x.datum||''))];
+function paketPlan(){
+  const x=IM.paket,k=B.abgleich(x.kunden,D.kunden,B.kkey),l=B.abgleich(x.leistungen,D.leistungen,B.lkey),d={neu:[],anders:[],gleich:0,gross:[]},idx={},da2={};
+  D.angebote.forEach(a=>idx[dkey(a)[0]]=a);
+  x.dokumente.forEach(q=>{const s=dkey(q)[0],a=idx[s];if(da2[s]){d.gleich++;return}da2[s]=1;
+    if(new Blob([JSON.stringify(q)]).size>9e5){d.gross.push(q.name);return}if(!a){d.neu.push(q);return}
+    const p={};Object.keys(q).forEach(f=>{const v=q[f];if(v===''||v==null||(Array.isArray(v)&&!v.length)||(f==='summeCt'&&!v))return;if(Array.isArray(v)?!(a[f]||[]).length:a[f]!==v)p[f]=v});
+    if(Object.keys(p).length)d.anders.push({id:a.id,patch:p});else d.gleich++});
+  return{k,l,d};
+}
+const PST={geplant:'Geplant',bestaetigt:'Bestätigt',inarbeit:'In Arbeit',beendet:'Beendet',abgelehnt:'Abgelehnt'};
+function paketS(){
+  const x=IM.paket,p=IM.plan=paketPlan(),w=IM.wahl,z=(t,q)=>q.neu.length+q.anders.length+q.gleich?`<div class='pos'><b>${t}</b><div class='mut'>${q.neu.length} neu, ${q.anders.length} werden ergänzt oder geändert, ${q.gleich} schon da</div></div>`:'',n=f=>w.filter(f).length;
+  const opt=P.slice().sort((a,b)=>lname(a.name,b.name)),teile=z('Kunden',p.k)+z('Leistungen und Material',p.l)+z('Angebote und Rechnungen',p.d);
+  return top('Vorschau',esc(IM.datei))+`<main>${teile?`<div class='card'><h3>Das kommt ins Büro</h3>${teile}${p.d.gross.length?`<p class='mut hinw'>Zu groß und deshalb ausgelassen: ${p.d.gross.map(esc).join(', ')}</p>`:''}</div>`:''}
+  ${x.projekte.length?`<div class='card'><h3>Projekte (${x.projekte.length})</h3><p class='mut' id='pzahl'>${pzahl()}</p><p class='mut' style='margin-top:6px'>„Ergänzen“ füllt nur leere Angaben: Kunde und Adresse, dazu Räume, wenn noch keine da sind. Name und Status bleiben.</p>${n(q=>q.pruef)?`<p class='hinw mut' style='margin-top:8px'>Bei ${n(q=>q.pruef)} ist der Name etwas anders. Bitte prüfe, ob das richtige Projekt gewählt ist.</p>`:''}<div class='g2' style='margin-top:10px'><button class='btn' data-a='pAlle' data-w='neu'>Laufende anlegen</button><button class='btn' data-a='pAlle' data-w='alle'>Auch beendete</button></div>
+  ${x.projekte.map((q,i)=>`<div class='pos'><b>${esc(q.name)}</b><div class='mut'>${esc([PST[q.status],q.kunde,q.adresse,q.raeume.length?q.raeume.length+(q.raeume.length===1?' Raum':' Räume'):''].filter(Boolean).join(' · '))}</div>${w[i].pruef?`<div class='mut rot' style='font-weight:700'>Bitte prüfen</div>`:''}<select data-pw='${i}' aria-label='Was passiert mit ${esc(q.name)}' style='margin-top:6px'><option value='neu' ${w[i].z==='neu'?'selected':''}>Neu anlegen</option><option value='weg' ${w[i].z==='weg'?'selected':''}>Nicht übernehmen</option>${opt.map(o=>`<option value='${esc(o.id)}' ${w[i].z===o.id?'selected':''}>Ergänzen: ${esc(o.name)}</option>`).join('')}</select></div>`).join('')}</div>`:''}
+  <button class='btn p voll' data-a='paketGo'>Jetzt einfügen</button><button class='btn voll' data-a='impAbbruch'>Abbrechen</button></main>`;
+}
+const pzahl=()=>{const w=IM.wahl,a=w.filter(q=>q.z==='neu').length,b=w.filter(q=>q.z==='weg').length;return a+' neu anlegen, '+(w.length-a-b)+' vorhandene ergänzen, '+b+' nicht übernehmen'};
+async function paketGo(){
+  const x=IM.paket,w=IM.wahl,p=paketPlan(),t=Date.now(),m={imp:t,impDatei:IM.datei.slice(0,100),am:t},ops=[],txt=[];
+  const ziele=w.map(q=>q.z).filter(z=>z!=='neu'&&z!=='weg'),dop=ziele.find((z,i)=>ziele.indexOf(z)!==i);
+  if(dop){alert('„'+(P.find(q=>q.id===dop)||{}).name+'“ ist zweimal gewählt. Bitte bei einem Projekt etwas anderes wählen.');return}
+  const gleich=x.projekte.filter((q,i)=>w[i].z==='neu'&&P.some(o=>B.norm(o.name)===B.norm(q.name)));
+  if(gleich.length&&!confirm('Diese Namen gibt es schon:\n'+gleich.slice(0,8).map(q=>'„'+q.name+'“').join('\n')+'\n\nTrotzdem ein zweites Mal anlegen?'))return;
+  const ae=p.k.anders.length+p.l.anders.length+p.d.anders.length;
+  if(ae&&!confirm(ae+' vorhandene Einträge im Büro werden ergänzt oder geändert, auch Preise. Das lässt sich nicht rückgängig machen.\n\nWeiter?'))return;
+  if(!navigator.onLine)throw new Error('Zum Einfügen brauchst du Internet. Es wurde nichts gespeichert.');
+  [['kunden',p.k,'Kunden'],['leistungen',p.l,'Leistungen und Material'],['angebote',p.d,'Angebote und Rechnungen']].forEach(([c,q,n])=>{q.neu.forEach(o=>ops.push(b=>b.set(doc(collection(db,c)),{...o,...m})));q.anders.forEach(o=>ops.push(b=>b.update(doc(db,c,o.id),{...o.patch,am:t})));if(q.neu.length+q.anders.length+q.gleich)txt.push(n+': '+q.neu.length+' neu, '+q.anders.length+' ergänzt oder geändert, '+q.gleich+' schon da')});
+  const kd=[...D.kunden,...p.k.neu],kfind=q=>(q.kundennr&&kd.find(k=>k.kundennr&&B.norm(k.kundennr)===B.norm(q.kundennr)))||(()=>{const l=q.kunde?kd.filter(k=>B.norm(B.kname(k))===B.norm(q.kunde)):[];return l.length===1?l[0]:null})();
+  const raum=(pid,rs)=>rs.forEach((r,i)=>{const tasks={};r.aufgaben.forEach((a,j)=>tasks['t'+String(j).padStart(3,'0')]={t:a.replace(/^[0-9]+[.)]\s+/,''),done:false,o:j});ops.push(b=>b.set(doc(collection(db,'projects',pid,'rooms')),{name:r.name,colorM2:'-',floorM2:'-',skirtingM:'-',order:i,tasks}))});
+  let neu=0,erg=0,gl=0;
+  for(let i=0;i<x.projekte.length;i++){const q=x.projekte[i],z=w[i].z;if(z==='weg')continue;const k=kfind(q),kn=q.kunde||(k?B.kname(k):''),adr=q.adresse||(k?[k.strasse,[k.plz,k.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '):'');
+    if(z==='neu'){const ref=doc(collection(db,'projects'));ops.push(b=>b.set(ref,{name:q.name,kundeName:kn,adresse:adr,materials:[],tools:[],status:q.status==='abgelehnt'?'beendet':q.status,createdAt:t+i,members:[me.uid],pcNr:q.nr,imp:t,impDatei:m.impDatei}));raum(ref.id,q.raeume);neu++;continue}
+    const o=P.find(y=>y.id===z);if(!o)continue;const u={};if(!(o.kundeName||'').trim()&&kn)u.kundeName=kn;if(!(o.adresse||'').trim()&&adr)u.adresse=adr;if(!o.pcNr&&q.nr)u.pcNr=q.nr;
+    let r=false;if(q.raeume.length&&(await getDocs(collection(db,'projects',o.id,'rooms'))).empty){raum(o.id,q.raeume);r=true}
+    if(Object.keys(u).length){ops.push(b=>b.update(doc(db,'projects',o.id),u));r=true}if(r)erg++;else gl++}
+  if(x.projekte.length)txt.push('Projekte: '+neu+' neu, '+erg+' ergänzt, '+gl+' unverändert, '+w.filter(q=>q.z==='weg').length+' nicht übernommen');
+  if(!ops.length){alert('Es gibt nichts Neues einzufügen.');return}
+  await schreiben(ops);const c=p.k.neu.length+p.k.anders.length?'kunden':p.l.neu.length+p.l.anders.length?'leistungen':p.d.neu.length+p.d.anders.length?'angebote':'projekte';
+  IM={ziel:neu+erg?'projekte':c,fertig:txt.join('\n')};render();scrollTo(0,0);
+}
+/* Import von Projekten zurücknehmen: nur unberührte Projekte, alles andere bleibt stehen. */
+const PSUB=['zeiten','berichte','fotos','chat','rundgang','aufmass','verlauf'];
+async function projWeg(imp){
+  const l=P.filter(q=>String(q.imp)===imp);if(!confirm(l.length+' neu angelegte Projekte aus diesem Import löschen?\n\nProjekte, in denen schon etwas eingetragen wurde, bleiben stehen.'))return;
+  if(!navigator.onLine)throw new Error('Dafür brauchst du Internet.');
+  const pt=await getDoc(doc(db,'settings','plantafel')),eins=pt.exists()?pt.data().einsaetze||[]:[];let weg=0;const bleibt=[];
+  for(const q of l){const sub=await Promise.all(PSUB.map(s=>getDocs(collection(db,'projects',q.id,s)))),rs=await getDocs(collection(db,'projects',q.id,'rooms'));
+    const benutzt=eins.some(e=>e.projectId===q.id)||sub.some(s=>!s.empty)||rs.docs.some(d=>{const r=d.data();return(r.notes&&Object.keys(r.notes).length)||Object.values(r.tasks||{}).some(a=>a.done)})||(q.materials||[]).length;
+    if(benutzt){bleibt.push(q.name);continue}await schreiben([...rs.docs.map(d=>b=>b.delete(doc(db,'projects',q.id,'rooms',d.id))),b=>b.delete(doc(db,'projects',q.id))]);weg++}
+  alert(weg+' Projekte gelöscht.'+(bleibt.length?'\n\nBleiben stehen, weil schon etwas eingetragen ist: '+bleibt.slice(0,10).join(', ')+(bleibt.length>10?' …':''):''));render();
 }
 const wert=id=>$('f_'+id).value.trim();
 const A={back:zurueck,kunden:()=>geh('kunden'),leistungen:()=>geh('leistungen'),angebote:()=>geh('angebote'),import:()=>{IM=null;geh('import',{z:V.s==='leistungen'?'leistungen':V.s==='angebote'?'gaeb':'kunden'})},
  kunde:el=>geh('kunde',{id:el.dataset.id}),kundeNeu:()=>geh('kunde'),leistung:el=>geh('leistung',{id:el.dataset.id}),leistungNeu:()=>geh('leistung'),angebot:el=>geh('angebot',{id:el.dataset.id}),
  impNeu:()=>{IM=null;render();scrollTo(0,0)},impGo:()=>einmal(impGo),gaebGo:()=>einmal(gaebGo),
- impWeg:el=>einmal(async()=>{const c=el.dataset.c,l=D[c].filter(x=>String(x.imp)===el.dataset.imp);if(!confirm(l.length+' '+COL[c]+' aus diesem Import löschen?\n\nEinträge, die du danach selbst bearbeitet hast, bleiben.'))return;await schreiben(l.map(x=>b=>b.delete(doc(db,c,x.id))));toast('Rückgängig gemacht')}),
+ claude:()=>{IM=null;geh('claude')},app:()=>{location.href='index.html'},impAbbruch:()=>history.back(),paketGo:()=>einmal(paketGo),
+ auftrag:async el=>{const a=AUF.find(q=>q[0]===el.dataset.id);toast(await kopiere(a[3]+'\n\n'+REGELN)?'Auftrag kopiert. Jetzt in Claude einfügen.':'Kopieren hat nicht geklappt')},
+ ptextGo:()=>{try{paketStart(B.paket($('ptext').value),'Eingefügter Text')}catch(e){alert(e.message)}},
+ pAlle:el=>{IM.wahl.forEach((q,i)=>{if(q.z==='neu'||q.z==='weg')q.z=el.dataset.w==='neu'&&['beendet','abgelehnt'].includes(IM.paket.projekte[i].status)?'weg':IM.paket.projekte[i].status==='abgelehnt'?'weg':'neu'});const y=scrollY;render();scrollTo(0,y)},
+ angProj:()=>{const x=D.angebote.find(q=>q.id===V.id);if(x)paketStart({projekte:[B.projekt({name:x.projekt||x.name,kunde:x.kunde,status:x.art==='auftrag'?'bestaetigt':'geplant',raeume:B.raeume(x.positionen)})]},x.name)},
+ impWeg:el=>einmal(async()=>{if(el.dataset.c==='projekte'){await projWeg(el.dataset.imp);return}const c=el.dataset.c,l=D[c].filter(x=>String(x.imp)===el.dataset.imp);if(!confirm(l.length+' '+COL[c]+' aus diesem Import löschen?\n\nEinträge, die du danach selbst bearbeitet hast, bleiben.'))return;await schreiben(l.map(x=>b=>b.delete(doc(db,c,x.id))));toast('Rückgängig gemacht')}),
  kundeSave:()=>einmal(async()=>{const x={art:wert('art'),notiz:wert('notiz')};KFELD.forEach(f=>x[f]=wert(f));if(!B.kname(x)){alert('Bitte eine Firma oder einen Namen eintragen.');return}if(x.email&&!/^\S+@\S+\.\S+$/.test(x.email)){alert('Die E-Mail-Adresse stimmt nicht.');return}await sichern('kunden',x)}),
  leistungSave:()=>einmal(async()=>{const x={typ:wert('typ'),text:wert('text')};['name','einheit','nr','gruppe'].forEach(f=>x[f]=wert(f));if(!x.name){alert('Bitte eine Bezeichnung eintragen.');return}for(const[f,k]of[['preis','preisCt'],['ek','ekCt']]){const v=wert(f);x[k]=v?B.cent(v):null;if(v&&(x[k]==null||x[k]<0)){alert('Bitte den Preis prüfen, zum Beispiel 12,50.');return}}await sichern('leistungen',x)}),
  del:el=>einmal(async()=>{const c=el.dataset.c,x=D[c].find(q=>q.id===V.id);if(!x||!confirm('„'+(c==='kunden'?B.kname(x):x.name)+'“ löschen?\n\nDas lässt sich nicht rückgängig machen.'))return;const ok=await warte(deleteDoc(doc(db,c,x.id)));toast('Gelöscht'+(ok?'':SPAETER));history.back()}),
@@ -214,11 +311,12 @@ const A={back:zurueck,kunden:()=>geh('kunden'),leistungen:()=>geh('leistungen'),
 async function sichern(c,x){const d={...x,imp:0,am:Date.now()},ok=await warte(V.id?updateDoc(doc(db,c,V.id),d):setDoc(doc(collection(db,c)),d));toast('Gespeichert'+(ok?'':SPAETER));history.back()}
 document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(el&&A[el.dataset.a])A[el.dataset.a](el)});
 document.addEventListener('input',e=>{if(e.target.id==='such'){Q=e.target.value;$('liste').innerHTML=listeHtml()}});
-document.addEventListener('change',e=>{const t=e.target;if(t.id==='datei'&&t.files[0])datei(t.files[0]);else if(t.dataset.map||t.dataset.art){if(t.dataset.art)IM.typ=t.value;else IM.map[t.dataset.map]=+t.value;const y=scrollY;render();scrollTo(0,y)}});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='datei'&&t.files[0])datei(t.files[0]);else if(t.id==='pdatei'&&t.files.length)pdateien([...t.files]);else if(t.dataset.pw){IM.wahl[+t.dataset.pw]={z:t.value};$('pzahl').textContent=pzahl()}else if(t.dataset.map||t.dataset.art){if(t.dataset.art)IM.typ=t.value;else IM.map[t.dataset.map]=+t.value;const y=scrollY;render();scrollTo(0,y)}});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme);applyTheme();history.replaceState(V,'');render();
 function laden(){
-  if(!admin()){unsub.forEach(f=>f());unsub=[];D={kunden:[],leistungen:[],angebote:[]};da={user:1};return}
+  if(!admin()){unsub.forEach(f=>f());unsub=[];D={kunden:[],leistungen:[],angebote:[]};P=[];da={user:1};return}
   if(unsub.length)return;
+  unsub.push(onSnapshot(collection(db,'projects'),s=>{P=s.docs.map(d=>({...d.data(),id:d.id}));da.projekte=true;if(V.s==='import'&&!IM)render()},fail));
   Object.keys(COL).forEach(c=>unsub.push(onSnapshot(collection(db,c),s=>{D[c]=s.docs.map(d=>({...d.data(),id:d.id}));da[c]=true;
     /* Offene Formulare nicht neu zeichnen, sonst gehen Eingaben verloren. */
     if(V.s==='start'||(V.s==='import'&&!IM))render();else if($('liste'))$('liste').innerHTML=listeHtml();else if(V.id&&!$('f_name')&&!$('f_nachname'))render()},e=>{console.error(e);if(e.code==='permission-denied'){gesperrt=true;render()}else fail(e)})));
