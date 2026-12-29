@@ -453,6 +453,8 @@ class MainActivity : Activity() {
                         if (loc != null) finish(loc) else fail(thenFail)
                     }
                     .addOnFailureListener { fail(thenFail) }
+            } catch (e: SecurityException) {
+                fail(thenFail)
             } catch (e: Throwable) {
                 fail(thenFail)
             }
