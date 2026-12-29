@@ -123,6 +123,8 @@ button.pthead:hover{color:var(--pri)}
 .strow label input{width:20px;height:20px;accent-color:var(--pri);margin:0}
 .strow .icb{flex:none;width:38px;height:44px;display:grid;place-items:center;border:1px solid var(--line);color:var(--text)}.strow .icb:disabled{opacity:.3}
 .strow .rechts{margin-left:auto;display:flex;gap:4px}
+.ptblock.ausfall{border-left-color:#991b1b;background:repeating-linear-gradient(135deg,rgba(153,27,27,.16) 0 6px,rgba(153,27,27,.06) 6px 12px)}.ptwarn{color:#b91c1c!important;font-weight:800}html[data-theme='dark'] .ptwarn{color:#fca5a5!important}@media(prefers-color-scheme:dark){html:not([data-theme='light']) .ptwarn{color:#fca5a5!important}}
+.ptsect{flex-wrap:wrap}.ptres{cursor:pointer}.ptmehr{display:flex;align-items:center;gap:4px;font-size:.74rem;color:var(--pri);font-weight:700;margin:2px 0}.ptbel{display:block;color:var(--muted);font-weight:600;font-size:.76rem}
 .ptblock.urlaub{border-left-color:#2563eb;background:rgba(37,99,235,.07)}.ptblock.urlaub .ptzeit{color:#2563eb}
 .ptblock.krank{border-left-color:#ea580c;background:rgba(234,88,12,.08)}.ptblock.krank .ptzeit{color:#ea580c}
 .ptblock.werkstatt{border-left-color:#666;background:rgba(0,0,0,.04)}.ptblock.werkstatt .ptzeit{color:var(--muted)}
@@ -205,7 +207,8 @@ const ptDateList=(von,bis,skipWE)=>{
 };
 const ptSerieDates=e=>e&&e.serieId?[...new Set(ptEins.filter(x=>x.serieId===e.serieId).map(x=>x.date).filter(Boolean))].sort():[];
 const ptProj=e=>projects.find(x=>x.id===e.projectId)||null;
-const ptTitel=e=>{const p=ptProj(e);return e.typ&&e.typ!=='baustelle'?PT_TYP[e.typ]:(p?p.name:(e.pname||'Baustelle'))};
+const ptStat=e=>{const p=ptProj(e);return STATUS.einsatz(e,p?stat(p):'')};
+const ptTitel=e=>{const p=ptProj(e);if(e.typ==='ausfall')return e.grund||'Nicht verfügbar';return e.typ&&e.typ!=='baustelle'?PT_TYP[e.typ]:(p?p.name:(e.pname||'Baustelle'))};
 const ptSub=e=>{const p=ptProj(e);return p?(p.adresse||p.kundeName||''):(e.adresse||e.kunde||'')};
 const ptRowKey=e=>e.resId?('res:'+e.resId):(e.uid||'');
 const ptMins=t=>{const p=String(t||'').split(':');return p.length===2?(+p[0])*60+(+p[1]):0};
@@ -238,6 +241,15 @@ function syncPlantafel(){
     if(S.view==='plantafel')render();else if(S.view==='home')tagLaden();
   },e=>{console.error(e);ptErr='Plantafel konnte nicht geladen werden: '+(e.code||e.message);ptLoaded=true;if(S.view==='plantafel')render()});
 }
+/* Fahrzeuge/Geräte: wie viele es davon gibt (Standard 1). Sind zur gleichen Zeit alle verplant oder ausgefallen, gibt ptBelegt den Grund zurück. */
+const PT_ART=['Fahrzeug','Anhänger','Gerät','Gerüst','Sonstiges'],PT_GRUND=['In der Werkstatt','TÜV / Prüfung','Defekt','Verliehen'];
+const ptAnz=id=>{const x=ptRes.find(q=>q.id===id);return Math.max(1,Math.min(99,Math.round(+(x&&x.anzahl))||1))};
+const ptBelegt=(en,ohne)=>{if(!en.date)return null;const l=ptEins.filter(x=>x.date===en.date&&ptRowKey(x)===ptRowKey(en)&&!(ohne&&ohne.has(x.id))&&en.von<x.bis&&x.von<en.bis);return l.length&&l.length>=(en.resId?ptAnz(en.resId):1)?(l.find(x=>['ausfall','urlaub','krank'].includes(x.typ))||l[0]):null};
+const ptGrundTxt=x=>x.typ==='ausfall'?'nicht verfügbar ('+ptTitel(x)+')':['urlaub','krank'].includes(x.typ)?PT_TYP[x.typ]:'schon eingeplant: '+ptTitel(x)+', '+x.von+'–'+x.bis+' Uhr';
+const ptWarn=e=>{if(!e.resId||!e.date||e.typ==='ausfall')return'';const b=ptBelegt(e,new Set([e.id]));return b?`<small class='ptwarn'>⚠ ${b.typ==='ausfall'?'fällt aus':'doppelt geplant'}</small>`:''};
+/* Rückfrage vor dem Speichern; true = weitermachen. */
+function ptKlar(entries,ohne,frage){const l=entries.map(en=>[en,ptBelegt(en,ohne)]).filter(x=>x[1]);if(!l.length)return true;
+  return confirm(l.slice(0,6).map(([en,b])=>(en.resName||en.name||'')+' am '+ptFmtD(en.date)+': '+ptGrundTxt(b)).join('\n')+(l.length>6?'\n… und '+(l.length-6)+' weitere':'')+'\n\n'+frage)}
 const ptSaveAll=next=>warte(setDoc(doc(db,'settings','plantafel'),{einsaetze:next,updatedAt:Date.now()},{merge:true}));
 const ptSaveRes=next=>warte(setDoc(doc(db,'settings','plantafel'),{ressourcen:next,updatedAt:Date.now()},{merge:true}));
 function ptPeople(){
@@ -252,7 +264,7 @@ function ptPeople(){
    sonst wären es über 100 Zeilen. Geplant wird ein Gerät über „Neuer Einsatz“. */
 function ptResources(week,pool){
   const planned=new Set([...week,...pool].filter(e=>e.resId).map(e=>e.resId));
-  const out=ptRes.map(r=>({id:r.id,name:r.name||'Ressource',kind:r.kind||'Fahrzeug/Gerät',own:true}));
+  const out=ptRes.map(r=>({id:r.id,name:r.name||'Ressource',kind:(ptAnz(r.id)>1?ptAnz(r.id)+'× ':'')+(r.kind||'Fahrzeug/Gerät'),own:true}));
   equipment.forEach(x=>{if(planned.has(x.id)&&!out.find(r=>r.id===x.id))out.push({id:x.id,name:x.name||x.id,kind:EQTYPE[x.type]||'Gerät',own:false})});
   planned.forEach(id=>{if(!out.find(r=>r.id===id)){const e=ptEins.find(x=>x.resId===id);out.push({id,name:(e&&e.resName)||id,kind:'Gerät',own:false})}});
   return out.sort((a,b)=>a.name.localeCompare(b.name,'de'));
@@ -260,6 +272,7 @@ function ptResources(week,pool){
 function ptMove(id,rowKey,date,extra){
   if(role()!=='admin')return;
   const e=ptEins.find(x=>x.id===id);if(!e)return;
+  if(e.typ==='ausfall'){ptPick='';alert('Einen Ausfall änderst du über Antippen → „Bearbeiten“.');render();return}
   let patch={date:date||'',...(extra||{})};
   if(rowKey){
     if(rowKey.startsWith('res:')){const rid2=rowKey.slice(4);const r=ptResources([],[]).find(x=>x.id===rid2)||equipment.find(x=>x.id===rid2);patch={...patch,uid:'',name:'',resId:rid2,resName:r?(r.name||rid2):(e.resName||rid2)}}
@@ -267,8 +280,7 @@ function ptMove(id,rowKey,date,extra){
   }
   const nextE={...e,...patch};
   if(nextE.date){
-    const clash=ptEins.find(x=>x.id!==e.id&&ptRowKey(x)===ptRowKey(nextE)&&x.date===nextE.date&&nextE.von<x.bis&&x.von<nextE.bis);
-    if(clash&&!confirm((nextE.resName||nextE.name||'')+' ist an dem Tag schon eingeplant ('+clash.von+'–'+clash.bis+' Uhr, '+ptTitel(clash)+'). Trotzdem verschieben?'))return;
+    if(!ptKlar([nextE],new Set([e.id]),'Trotzdem verschieben?'))return;
   }
   ptSel=e.id;ptPick='';
   ptSaveAll(ptEins.map(x=>x.id===e.id?nextE:x)).then(()=>toast(nextE.date?(e.date?'Einsatz verschoben auf ':'Einsatz gegeben für ')+ptFmtD(nextE.date)+' – Daten aus dem Pool übernommen':'Einsatz liegt im Pool')).catch(fail);
@@ -288,8 +300,7 @@ function ptAssignMulti(id,rows,date,von,bis,dateBis,skipWE){
     const erster=idx===0&&didx===0;
     return {...e,...(erster?{}:{zeitId:'',zeitPid:''}),...patch,id:erster?e.id:('pt'+Date.now().toString(36)+rid()+idx+'_'+didx)};
   }));
-  const clashes=entries.filter(en=>en.date&&ptEins.find(x=>x.id!==e.id&&ptRowKey(x)===ptRowKey(en)&&x.date===en.date&&en.von<x.bis&&x.von<en.bis));
-  if(clashes.length&&!confirm(clashes.map(en=>(en.resName||en.name||'')+' ist an dem Tag schon eingeplant.').join('\n')+'\n\nTrotzdem Einsatz geben?'))return;
+  if(!ptKlar(entries,new Set([e.id]),'Trotzdem Einsatz geben?'))return;
   const next=ptEins.map(x=>x.id===e.id?entries[0]:x).concat(entries.slice(1));
   ptSel=entries[0].id;ptPick='';
   ptSaveAll(next).then(()=>toast(dates.length>1?'Einsatz gegeben: '+dates.length+' Tage ('+ptFmtD(dates[0])+'–'+ptFmtD(dates[dates.length-1])+(skipWE?', Wochenende übersprungen':'')+') für '+rows.length+' Personen':(rows.length>1?'Einsatz gegeben für '+rows.length+' Personen am '+ptFmtD(date):'Einsatz gegeben für '+ptFmtD(date)+' – Daten aus dem Pool übernommen'))).catch(fail);
@@ -316,11 +327,11 @@ function plantafelHtml(){
   const sel=(ptSel&&ptSel!=='-')?(ptEins.find(e=>e.id===ptSel)||null):null; // Keine Auto-Auswahl: Details erst nach Antippen
   const people=ptPeople(),resources=ptResources(week,pool);
   const pickE=adm?ptEins.find(e=>e.id===ptPick):null;
-  const block=(e,inPool,style)=>`<button style='--st:${stF(e.status).farbe};${style||''}' class='ptblock st ${esc(e.typ||'baustelle')} ${sel&&sel.id===e.id?'sel':''} ${ptPick===e.id?'pick':''}' data-a='${inPool?'ptPoolSel':'ptSel'}' data-id='${esc(e.id)}' ${adm?`draggable='true' title='Ziehen zum Verschieben, antippen für Details'`:''}><span class='ptzeit'>${esc(e.von||'')}–${esc(e.bis||'')}</span> <b>${esc(ptTitel(e))}</b>${ptSub(e)?`<small>${esc(ptSub(e))}</small>`:''}<small>${esc(stN(e.status))}${e.resName?' · '+esc(e.resName):''}</small></button>`;
+  const block=(e,inPool,style)=>`<button style='--st:${stF(ptStat(e)).farbe};${style||''}' class='ptblock st ${esc(e.typ||'baustelle')} ${sel&&sel.id===e.id?'sel':''} ${ptPick===e.id?'pick':''}' data-a='${inPool?'ptPoolSel':'ptSel'}' data-id='${esc(e.id)}' ${adm?`draggable='true' title='Ziehen zum Verschieben, antippen für Details'`:''}><span class='ptzeit'>${e.typ==='ausfall'?'ganztags':esc(e.von||'')+'–'+esc(e.bis||'')}</span> <b>${esc(ptTitel(e))}</b>${ptSub(e)?`<small>${esc(ptSub(e))}</small>`:''}${ptWarn(e)}<small>${e.typ==='ausfall'?'Nicht verfügbar':esc(stN(ptStat(e)))}${e.resName?' · '+esc(e.resName):''}</small></button>`;
   const rowHtml=(key,name,sub,avatar)=>{
     const mine=week.filter(e=>ptRowKey(e)===key),isRes=key.startsWith('res:'),h=ptHours(mine,isRes);
     const hDay=dayMode?ptHours(mine.filter(e=>e.date===isos[0]),isRes):0;
-    const away=mine.filter(e=>e.typ==='urlaub'||e.typ==='krank').length;
+    const away=mine.filter(e=>e.typ==='urlaub'||e.typ==='krank'||e.typ==='ausfall').length;
     const pct=Math.min(100,Math.round(h/PT_WEEK_NET*100));
     const ptMin=t=>{const p=String(t||'').split(':').map(Number);return p.length===2&&isFinite(p[0])&&isFinite(p[1])?p[0]*60+p[1]:null};
     const dayCell=iso=>{
@@ -338,12 +349,13 @@ function plantafelHtml(){
       const nowLine=iso===today&&nowMin>=405&&nowMin<=1005?`<i class='ptnow' style='left:${((nowMin-405)/6).toFixed(2)}%' title='Jetzt'></i>`:'';
       return `<div class='ptcell ${iso===today?'today':''} ${pickE?'ptpickable':''}' style='min-height:${Math.max(76,laneEnds.length*60+12)}px' data-row='${esc(key)}' data-date='${iso}' ${adm?`data-a='ptCellClick'`:''}>${nowLine}${placed}</div>`;
     };
-    return `<div class='ptwho'><span class='avatar'>${esc(avatar)}</span><span><span class='ptnm' title='${esc(name)}'>${esc(name)}</span><small>${dayMode?ptFmtH(hDay)+' Std. Tag · ':''}${ptFmtH(h)} Std./Wo.${away?' · '+away+'× abw.':''}${sub?' · '+esc(sub):''}</small><span class='ptbarh'><i class='${h>PT_WEEK_NET?'over':''}' style='width:${pct}%'></i></span>${adm&&dayMode?`<button class='ptadd' data-a='ptCell' data-row='${esc(key)}' data-date='${isos[0]}' aria-label='Einsatz hinzufügen' title='Einsatz hinzufügen'>+</button>`:''}</span></div>${dayMode?dayCell(isos[0]):isos.map(iso=>`<div class='ptcell ${iso===today?'today':''} ${pickE?'ptpickable':''}' data-row='${esc(key)}' data-date='${iso}' ${adm?`data-a='ptCellClick'`:''}>${mine.filter(e=>e.date===iso).sort((a,b)=>String(a.von).localeCompare(String(b.von))).map(e=>block(e)).join('')}${adm?`<button class='ptadd' data-a='ptCell' data-row='${esc(key)}' data-date='${iso}' aria-label='Einsatz hinzufügen'>+</button>`:''}</div>`).join('')}`;
+    const rs=isRes&&adm;
+    return `<div class='ptwho ${rs?'ptres':''}' ${rs?`data-a='ptResOpen' data-id='${esc(key.slice(4))}' role='button' tabindex='0'`:''}><span class='avatar'>${esc(avatar)}</span><span><span class='ptnm' title='${esc(name)}'>${esc(name)}</span>${rs?`<span class='ptmehr'>${ic('edit',12)} Öffnen</span>`:''}<small>${dayMode?ptFmtH(hDay)+' Std. Tag · ':''}${ptFmtH(h)} Std./Wo.${away?' · '+away+(isRes?'× fällt aus':'× abw.'):''}${sub?' · '+esc(sub):''}</small><span class='ptbarh'><i class='${h>PT_WEEK_NET?'over':''}' style='width:${pct}%'></i></span>${adm&&dayMode?`<button class='ptadd' data-a='ptCell' data-row='${esc(key)}' data-date='${isos[0]}' aria-label='Einsatz hinzufügen' title='Einsatz hinzufügen'>+</button>`:''}</span></div>${dayMode?dayCell(isos[0]):isos.map(iso=>`<div class='ptcell ${iso===today?'today':''} ${pickE?'ptpickable':''}' data-row='${esc(key)}' data-date='${iso}' ${adm?`data-a='ptCellClick'`:''}>${mine.filter(e=>e.date===iso).sort((a,b)=>String(a.von).localeCompare(String(b.von))).map(e=>block(e)).join('')}${adm?`<button class='ptadd' data-a='ptCell' data-row='${esc(key)}' data-date='${iso}' aria-label='Einsatz hinzufügen'>+</button>`:''}</div>`).join('')}`;
   };
   const scale=`<div class='ptscale' aria-label='Zeitachse 6:45 bis 16:45 Uhr, Spalten je eine Stunde'>${[...Array(11)].map((_,i)=>{const t=405+i*60;return `<b style='left:${i*10}%'>${Math.floor(t/60)}:${ptPad(t%60)}</b>`}).join('')}<small>${DN[(base.getDay()+6)%7]} ${ptPad(base.getDate())}.${ptPad(base.getMonth()+1)}.${base.getFullYear()} · je Spalte 1 Stunde</small></div>`;
   const grid=`<div class='ptscroll'><div class='ptgrid ${dayMode?'day':''}'><div class='pthead'>Mitarbeiter</div>${dayMode?scale:days.map((d,i)=>{const dn=DN[(d.getDay()+6)%7];return `<button class='pthead ${isos[i]===today?'today':''}' data-a='ptDayPick' data-date='${isos[i]}' title='Tagesansicht öffnen'>${dn}<small>${ptPad(d.getDate())}.${ptPad(d.getMonth()+1)}.</small></button>`}).join('')}
   ${people.map(u=>rowHtml(u.id,u.name,'',(u.name[0]||'?').toUpperCase())).join('')}
-  <div class='ptsect'>Geräte &amp; Fahrzeuge${adm?`<button class='btn' data-a='ptResNew'>+ Fahrzeug/Gerät</button>`:''}</div>
+  <div class='ptsect'>Geräte &amp; Fahrzeuge${adm?`<button class='btn' data-a='ptResNew'>+ Fahrzeug/Gerät</button><button class='btn' data-a='ptAusfallNeu'>Ausfall eintragen</button>`:''}</div>
   ${resources.length?resources.map(r=>rowHtml('res:'+r.id,r.name,r.kind,'⚙')).join(''):`<div class='ptsect' style='text-transform:none;letter-spacing:0;font-weight:600'>${adm?'Noch keine Ressource geplant. Über „+ Fahrzeug/Gerät“ legst du z. B. einen Transporter an, ein Gerät aus der Geräte-Liste planst du über „Neuer Einsatz“ – dann bekommt es hier seine Zeile.':'Keine Geräte oder Fahrzeuge geplant.'}</div>`}
   </div></div>`;
   const poolHtml=`<div class='ptpool'><div class='ptstrip'></div><div class='ptin'><h3>Nicht terminiert (${pool.length})</h3>
@@ -353,10 +365,10 @@ function plantafelHtml(){
   </div></div>`;
   let detail;
   if(sel){const p=ptProj(sel),adr=p?(p.adresse||''):sel.adresse||'',kunde=p?(p.kundeName||''):sel.kunde||'';const others=sel.date?ptEins.filter(x=>x.id!==sel.id&&x.date===sel.date&&x.von===sel.von&&x.bis===sel.bis&&((sel.projectId&&x.projectId===sel.projectId)||(!sel.projectId&&x.typ===sel.typ&&ptTitel(x)===ptTitel(sel)))).map(x=>x.resName||x.name).filter(Boolean):[];
-    detail=`<div class='ptdetail'><div class='ptstrip'></div><div class='ptin'><span class='chip' style='${STATUS.stil(stF(sel.status))}'>${esc(stN(sel.status))}</span>
+    detail=`<div class='ptdetail'><div class='ptstrip'></div><div class='ptin'>${sel.typ==='ausfall'?`<span class='chip' style='background:#991b1b'>Nicht verfügbar</span>`:`<span class='chip' style='${STATUS.stil(stF(ptStat(sel)))}'>${esc(stN(ptStat(sel)))}</span>`}
     <h3 style='margin-top:8px'>${esc(ptTitel(sel))}</h3>
     <div class='ptrow'><span>${sel.resId?'Ressource':'Mitarbeiter'}</span><b>${esc(sel.resName||sel.name||'')}</b></div>${others.length?`<div class='ptrow'><span>Auch dabei</span><b>${esc(others.join(', '))}</b></div>`:''}
-    <div class='ptrow'><span>Wann</span><b>${sel.date?esc(ptFmtD(sel.date))+' · '+esc(sel.von||'')+'–'+esc(sel.bis||'')+' Uhr':'Nicht terminiert (Pool) · '+esc(sel.von||'')+'–'+esc(sel.bis||'')+' Uhr'}</b></div>
+    <div class='ptrow'><span>Wann</span><b>${sel.typ==='ausfall'?esc(ptFmtD(sel.date))+' · ganztags':sel.date?esc(ptFmtD(sel.date))+' · '+esc(sel.von||'')+'–'+esc(sel.bis||'')+' Uhr':'Nicht terminiert (Pool) · '+esc(sel.von||'')+'–'+esc(sel.bis||'')+' Uhr'}</b></div>
     ${sel.serieId?`<div class='ptrow'><span>Zeitraum</span><b>${esc(ptFmtD(sel.serieVon||sel.date))} – ${esc(ptFmtD(sel.serieBis||sel.date))} · ${ptSerieDates(sel).length} Tage${sel.serieSkipWE?' · Wochenende übersprungen':''}</b></div>`:''}
     ${sel.date&&!sel.resId&&(!sel.typ||sel.typ==='baustelle'||sel.typ==='werkstatt')?`<div class='ptrow'><span>Arbeitszeit Tag</span><b>${ptFmtH(ptHours(ptEins.filter(x=>ptRowKey(x)===ptRowKey(sel)&&x.date===sel.date)))} Std. (30 Min. Pause abgezogen)</b></div>`:''}
     ${kunde?`<div class='ptrow'><span>Kunde</span><b>${esc(kunde)}</b></div>`:''}
@@ -365,13 +377,13 @@ function plantafelHtml(){
     ${sel.zeitId?`<div class='ptrow'><span>Zeiten</span><b>Aus der Zeiterfassung angepasst</b></div>`:''}
     <div style='display:flex;gap:8px;flex-wrap:wrap;margin-top:14px'>${p?`<button class='btn' data-a='open' data-id='${esc(p.id)}'>Projekt öffnen</button>`:''}
     ${adm&&!sel.date?`<div class='ptassign'><b>Einsatz geben – Daten werden übernommen</b><label>Mitarbeiter / Ressource – mehrere möglich</label><div class='ptpeople'>${people.map(u=>`<label><input type='checkbox' class='ptAssignCheck' value='${esc(u.id)}' ${sel.uid===u.id?'checked':''}>${esc(u.name)}</label>`).join('')}${resources.map(r=>`<label><input type='checkbox' class='ptAssignCheck' value='res:${esc(r.id)}' ${sel.resId===r.id?'checked':''}>⚙ ${esc(r.name)}</label>`).join('')}</div><span class='hint'>2 oder 3 Leute auf dieselbe Baustelle? Einfach alle ankreuzen – jeder bekommt denselben Einsatz in seiner Zeile.</span><div class='ptduo'><div><label>Von Datum</label><input class='t' type='date' id='ptAssignDate' value='${dayMode?isos[0]:(weekIsos.includes(today)?today:weekIsos[0])}'></div><div><label>Bis Datum (mehrtägig)</label><input class='t' type='date' id='ptAssignDateBis' value='${dayMode?isos[0]:(weekIsos.includes(today)?today:weekIsos[0])}'></div></div><label style='display:flex;gap:8px;align-items:center;font-weight:600'><input type='checkbox' id='ptAssignSkipWE' checked> Wochenende überspringen (Sa/So)</label><span class='hint'>Urlaub oder Baustelle über mehrere Tage: einfach Bis-Datum später wählen – eingetragen wird jeder Tag einzeln, ohne Wochenende, wenn der Haken gesetzt ist.</span><div class='ptduo'><div><label>Von</label><input class='t' type='time' id='ptAssignVon' value='${esc(sel.von||'06:45')}'></div><div><label>Bis</label><input class='t' type='time' id='ptAssignBis' value='${esc(sel.bis||'16:45')}'></div></div><button class='primary' style='width:100%;padding:12px' data-a='ptAssign' data-id='${esc(sel.id)}'>✅ Einsatz geben</button><span class='hint'>Baustelle, Status und Notiz werden übernommen – die Uhrzeit kannst du hier vor dem Geben noch anpassen.</span></div>`:''}
-    ${adm&&sel.date?`<div class='ptassign' style='flex:1 1 100%'><b>Uhrzeit anpassen</b><div class='ptduo'><div><label>Von</label><input class='t' type='time' id='ptTimeVon' value='${esc(sel.von||'06:45')}'></div><div><label>Bis</label><input class='t' type='time' id='ptTimeBis' value='${esc(sel.bis||'16:45')}'></div></div><button class='primary' style='width:100%;padding:12px' data-a='ptTimeSave' data-id='${esc(sel.id)}'>Uhrzeit speichern</button></div><button class='btn' data-a='ptToPool' data-id='${esc(sel.id)}'>In den Pool</button>`:''}
+    ${adm&&sel.date&&sel.typ!=='ausfall'?`<div class='ptassign' style='flex:1 1 100%'><b>Uhrzeit anpassen</b><div class='ptduo'><div><label>Von</label><input class='t' type='time' id='ptTimeVon' value='${esc(sel.von||'06:45')}'></div><div><label>Bis</label><input class='t' type='time' id='ptTimeBis' value='${esc(sel.bis||'16:45')}'></div></div><button class='primary' style='width:100%;padding:12px' data-a='ptTimeSave' data-id='${esc(sel.id)}'>Uhrzeit speichern</button></div><button class='btn' data-a='ptToPool' data-id='${esc(sel.id)}'>In den Pool</button>`:''}
     ${adm&&ptPick===sel.id?`<button class='btn' data-a='ptPickCancel'>Auswahl aufheben</button>`:''}
     ${adm&&!sel.date?`<button class='btn' data-a='ptPoolRemove' data-id='${esc(sel.id)}'>✕ Aus Pool entfernen</button>`:''}
     ${adm?`<button class='btn' data-a='ptEdit' data-id='${esc(sel.id)}'>${ic('edit',16)} Bearbeiten</button><button class='btn' data-a='ptDel' data-id='${esc(sel.id)}'>${ic('trash',16)} ${sel.serieId?'Diesen Tag löschen':'Löschen'}</button>${sel.serieId?`<button class='btn' data-a='ptDelSerie' data-id='${esc(sel.id)}'>${ic('trash',16)} Ganzen Zeitraum löschen</button>`:''}`:''}</div>
     </div></div>`;
   }else detail=`<div class='ptdetail'><div class='ptstrip'></div><div class='ptin'><h3>Kein Einsatz ausgewählt</h3><p class='hint'>Tippe auf einen Einsatz oder einen Pool-Eintrag, um die Details zu sehen.${adm?' Mit + in der Tafel oder „Neuer Einsatz“ planst du jemanden ein.':''}</p></div></div>`;
-  const legend=`<div class='ptlegend'>${stListe().filter(x=>x.t).map(x=>`<span><i style='background:${x.farbe}'></i>${esc(x.name)}</span>`).join('')}<span><i style='background:#2563eb'></i>Urlaub</span><span><i style='background:#ea580c'></i>Krank</span><span><i style='background:#666'></i>Werkstatt</span>${adm?`<button class='btn' data-a='stEdit'>${ic('edit',16)} Status bearbeiten</button>`:''}</div>`;
+  const legend=`<div class='ptlegend'>${stListe().filter(x=>x.t).map(x=>`<span><i style='background:${x.farbe}'></i>${esc(x.name)}</span>`).join('')}<span><i style='background:#2563eb'></i>Urlaub</span><span><i style='background:#ea580c'></i>Krank</span><span><i style='background:#666'></i>Werkstatt</span><span><i style='background:#991b1b'></i>Fällt aus</span>${adm?`<button class='btn' data-a='stEdit'>${ic('edit',16)} Status bearbeiten</button>`:''}</div>`;
   return `<div class='top'><button class='iconbtn' data-a='goHome'>${ic('back')}</button><h2>Plantafel</h2>${adm?`<span class='r'><button class='primary' style='padding:10px 14px;width:auto;flex:none' data-a='ptNew'>+ Neuer Einsatz</button></span>`:''}</div><div class='regen'></div>
   <div class='ptbar'><span class='ptseg' role='group' aria-label='Ansicht'><button class='${dayMode?'on':''}' data-a='ptMode' data-v='day' aria-pressed='${dayMode}'>Tag</button><button class='${dayMode?'':'on'}' data-a='ptMode' data-v='week' aria-pressed='${!dayMode}'>Woche</button></span><span class='ptnav'><button class='btn ptarrow' data-a='ptWeek' data-d='-1' aria-label='${dayMode?'Tag zurück':'Woche zurück'}'>‹</button><span class='ptkw'>${dayMode?DN[(base.getDay()+6)%7]+' '+ptPad(base.getDate())+'.'+ptPad(base.getMonth()+1)+'.'+base.getFullYear()+' · KW '+ptKw(mon):'KW '+ptKw(mon)+' · '+ptPad(mon.getDate())+'.'+ptPad(mon.getMonth()+1)+'.–'+ptPad(weekDays[6].getDate())+'.'+ptPad(weekDays[6].getMonth()+1)+'.'+weekDays[6].getFullYear()}</span><button class='btn' data-a='ptToday'>Heute</button><button class='btn ptarrow' data-a='ptWeek' data-d='1' aria-label='${dayMode?'Tag vor':'Woche vor'}'>›</button></span></div>
   ${ptErr?`<div class='eqoff'>${esc(ptErr)}</div>`:''}${!ptLoaded?`<div class='hint'>Plantafel wird geladen …</div>`:''}
@@ -380,8 +392,65 @@ function plantafelHtml(){
   ${legend}
   <div class='ptwrap'><div class='ptmain'>${grid}<div class='hint' style='margin-top:8px'>Einsatz antippen zeigt die Details${adm?', + plant neu, Blöcke lassen sich mit der Maus ziehen (auch in den Pool und zurück)':''}. ${dayMode?'Tagesansicht als Zeitachse von 6:45 bis 16:45 Uhr, oben je Spalte eine Stunde: Jeder Block ist so breit wie seine Dauer, ein Ganztags-Auftrag geht von ganz links bis ganz rechts, mehrere Baustellen stehen nebeneinander nach Uhrzeit. Uhrzeit änderst du in den Details unter der Tafel. ':''}Arbeitstag 6:45–16:45 Uhr = 9,5 Std. Arbeit (30 Min. Pause pro Tag schon abgezogen, nicht pro Einsatz). Balken = Stunden diese Woche von 47,5 (5 × 9,5).</div></div>${poolHtml}<div class='ptdetailwrap'>${detail}</div></div>`;
 }
+const ptAlleRes=()=>[...ptRes.map(x=>({id:x.id,name:x.name||'Ressource'})),...equipment.filter(x=>!ptRes.find(q=>q.id===x.id)).map(x=>({id:x.id,name:x.name||x.id}))].sort((a,b)=>a.name.localeCompare(b.name,'de'));
+/* Fahrzeug/Gerät antippen: planen, Ausfall eintragen, ändern, löschen. */
+function ptResSheet(id){
+  if(role()!=='admin')return;const own=ptRes.find(x=>x.id===id),n=(own||ptAlleRes().find(x=>x.id===id)||ptEins.find(x=>x.resId===id)||{});const name=n.resName||n.name||id,h=ptIso(new Date());
+  const seen=new Set(),l=ptEins.filter(x=>x.resId===id&&x.date>=h).sort((a,b)=>(a.date+a.von).localeCompare(b.date+b.von)).filter(x=>!x.serieId||(!seen.has(x.serieId)&&seen.add(x.serieId)));
+  const b=(a,i,t,d)=>`<button class='opt' data-a='${a}' data-id='${esc(id)}'><span class='oi' style='background:var(--plan2);color:var(--text)'>${ic(i,20)}</span><span style='flex:1'><b>${t}</b><small>${d}</small></span></button>`;
+  sheet(`<h3>${esc(name)}</h3>${own?`<div class='hint'>${esc(own.kind||'Fahrzeug/Gerät')} · ${ptAnz(id)===1?'1 Stück':ptAnz(id)+' Stück'}</div>`:`<div class='hint'>Aus der Geräte-Liste. Name und Zustand änderst du dort.</div>`}
+  ${b('ptResPlan','cal','Für Baustelle einplanen','Baustelle, Tage und Mitarbeiter wählen')}${b('ptAusfallNeu','tool','Ausfall eintragen','Zum Beispiel in der Werkstatt, auch für mehrere Tage')}${own?b('ptResEdit','edit','Ändern','Name, Art und Anzahl')+b('ptResDel','trash','Löschen','Ganz aus der Plantafel entfernen'):''}
+  <div class='lbl' style='margin-top:14px'>Ab heute geplant</div>${l.length?l.slice(0,8).map(x=>`<div class='ptrow'><span>${ptFmtD(x.date).slice(0,6)}${x.serieId&&x.serieBis>x.date?'–'+ptFmtD(x.serieBis).slice(0,6):''}</span><b>${esc(ptTitel(x))}${x.typ==='ausfall'?' (fällt aus)':''}</b></div>`).join(''):`<div class='hint'>Noch nichts eingetragen.</div>`}`);
+}
+function ptResForm(id){
+  if(role()!=='admin')return;const x=ptRes.find(q=>q.id===id)||{},arten=x.kind&&!PT_ART.includes(x.kind)?[x.kind,...PT_ART]:PT_ART;
+  sheet(`<h3>${x.id?'Fahrzeug / Gerät ändern':'Neues Fahrzeug / Gerät'}</h3><div class='ptform'><label>Name</label><input class='t' id='ptResName' maxlength='40' placeholder='z. B. Transporter' value='${esc(x.name||'')}'><label>Art</label><select class='t' id='ptResArt'>${arten.map(a=>`<option ${a===x.kind?'selected':''}>${esc(a)}</option>`).join('')}</select><label>Wie viele habt ihr davon?</label><input class='t' type='number' inputmode='numeric' min='1' max='99' id='ptResAnz' value='${x.id?ptAnz(x.id):1}'><div class='hint'>Bei 1 warnt die App, sobald es zur gleichen Zeit ein zweites Mal geplant wird.</div><button class='primary' style='width:100%;margin-top:16px;padding:13px' data-a='ptResSave' data-id='${esc(x.id||'')}'>Speichern</button></div>`);
+}
+function ptResSave(id){
+  if(role()!=='admin')return;const name=$('ptResName').value.trim(),kind=$('ptResArt').value,anzahl=Math.round(+$('ptResAnz').value);
+  if(!name){alert('Bitte einen Namen eintragen.');return}
+  if(!(anzahl>=1&&anzahl<=99)){alert('Bitte eine Anzahl von 1 bis 99 eintragen.');return}
+  if(ptRes.find(x=>x.id!==id&&(x.name||'').toLowerCase()===name.toLowerCase())){alert('„'+name+'“ gibt es schon in der Plantafel.');return}
+  const ressourcen=id?ptRes.map(x=>x.id===id?{...x,name,kind,anzahl}:x):[...ptRes,{id:'r'+Date.now().toString(36)+rid(),name,kind,anzahl}];
+  const d={ressourcen,updatedAt:Date.now()};if(id&&ptEins.some(x=>x.resId===id&&x.resName!==name))d.einsaetze=ptEins.map(x=>x.resId===id?{...x,resName:name}:x);
+  warte(setDoc(doc(db,'settings','plantafel'),d,{merge:true})).then(()=>{close();toast('Gespeichert')}).catch(fail);
+}
+function ptResDel(id){
+  if(role()!=='admin')return;const x=ptRes.find(q=>q.id===id);if(!x)return;const l=ptEins.filter(q=>q.resId===id),k=l.filter(q=>!q.date||q.date>=ptIso(new Date())).length;
+  if(!confirm('„'+x.name+'“ löschen?'+(l.length?'\n\nMit gelöscht werden alle Einträge dafür in der Plantafel: '+l.length+' Tage, davon '+k+' ab heute oder ohne Termin.':'')+'\n\nDie Einsätze der Mitarbeiter bleiben. Das lässt sich nicht rückgängig machen.'))return;
+  const d={ressourcen:ptRes.filter(q=>q.id!==id),updatedAt:Date.now()};if(l.length)d.einsaetze=ptEins.filter(q=>q.resId!==id);
+  ptSel='-';ptPick='';warte(setDoc(doc(db,'settings','plantafel'),d,{merge:true})).then(()=>{close();toast('Gelöscht')}).catch(fail);
+}
+/* Ausfall: ein Eintrag pro Tag wie bei Einsätzen, ganztägig, Wochenende zählt mit. */
+function ptAusfallSheet(e){
+  if(role()!=='admin')return;const all=ptAlleRes();if(e.resId&&!all.find(x=>x.id===e.resId))all.unshift({id:e.resId,name:e.resName||e.resId});
+  if(!all.length){alert('Bitte zuerst über „+ Fahrzeug/Gerät“ etwas anlegen.');return}
+  const h=ptIso(new Date()),von=e.serieVon||e.date||h,bis=e.serieBis||e.date||von,g=e.grund||PT_GRUND[0],frei=!PT_GRUND.includes(g);
+  sheet(`<h3>${e.id?'Ausfall bearbeiten':'Ausfall eintragen'}</h3><div class='ptform'><label>Was fällt aus?</label><select class='t' id='ptAusRes' ${e.id?'disabled':''}>${all.map(x=>`<option value='${esc(x.id)}' ${x.id===e.resId?'selected':''}>${esc(x.name)}</option>`).join('')}</select><label>Grund</label><select class='t' id='ptAusGrund'>${PT_GRUND.map(x=>`<option ${x===g?'selected':''}>${x}</option>`).join('')}<option value='__frei__' ${frei?'selected':''}>Anderer Grund</option></select><input class='t ${frei?'':'hidden'}' style='margin-top:8px' id='ptAusFrei' maxlength='40' placeholder='Grund eintragen' value='${frei?esc(g):''}'><div class='ptduo'><div><label>Von</label><input class='t' type='date' id='ptAusVon' value='${esc(von)}'></div><div><label>Bis einschließlich</label><input class='t' type='date' id='ptAusBis' value='${esc(bis)}'></div></div><label>Notiz</label><input class='t' id='ptAusNote' placeholder='z. B. Name der Werkstatt' value='${esc(e.note||'')}'><button class='primary' style='width:100%;margin-top:16px;padding:13px' data-a='ptAusfallSave' data-id='${esc(e.id||'')}'>Speichern</button></div>`);
+}
+function ptAusfallSave(id){
+  if(role()!=='admin')return;const o=id?ptEins.find(x=>x.id===id):null;if(id&&!o){alert('Der Eintrag wurde inzwischen gelöscht.');return}
+  const resId=o?o.resId:$('ptAusRes').value,rs=ptAlleRes().find(x=>x.id===resId),resName=rs?rs.name:(o&&o.resName)||resId;
+  const g=$('ptAusGrund').value,grund=g==='__frei__'?$('ptAusFrei').value.trim():g,von=$('ptAusVon').value,bis=$('ptAusBis').value||von;
+  if(!grund){alert('Bitte einen Grund eintragen.');return}
+  const dates=von?ptDateList(von,bis,false):null;if(!dates||dates==='long'){alert(dates==='long'?'Der Zeitraum ist zu lang (über ein Jahr).':'Bitte Von- und Bis-Datum prüfen.');return}
+  const alt=new Set(o?ptEins.filter(x=>x.id===o.id||(o.serieId&&x.serieId===o.serieId)).map(x=>x.id):[]),sid=dates.length>1?'pts'+Date.now().toString(36)+rid():'',t=Date.now().toString(36)+rid();
+  const neu=dates.map((date,i)=>({id:'pt'+t+'a'+i,typ:'ausfall',grund,note:$('ptAusNote').value.trim(),uid:'',name:'',resId,resName,projectId:'',pname:'',date,von:'00:00',bis:'23:59',...(sid?{serieId:sid,serieVon:von,serieBis:bis,serieSkipWE:false}:{})}));
+  if(!ptKlar(neu,alt,'Ausfall trotzdem eintragen? Die geplanten Einsätze bleiben stehen und bekommen eine Warnung.'))return;
+  ptSel=neu[0].id;ptPick='';ptSaveAll(ptEins.filter(x=>!alt.has(x.id)).concat(neu)).then(()=>{close();toast('Ausfall eingetragen')}).catch(fail);
+}
+/* Im Einsatzformular zeigen, wer oder was zur gewählten Zeit schon belegt ist. */
+function ptFreiZeigen(){
+  const f=$('ptDate');if(!f)return;const btn=document.querySelector('[data-a=ptSave]'),o=btn&&btn.dataset.id?ptEins.find(x=>x.id===btn.dataset.id):null,ohne=new Set(o?ptEins.filter(x=>x.id===o.id||(o.serieId&&x.serieId===o.serieId)).map(x=>x.id):[]);
+  const d=f.value?ptDateList(f.value,$('ptDateBis').value||f.value,$('ptSkipWE').checked):[],dates=Array.isArray(d)?d:[],von=$('ptVon').value,bis=$('ptBis').value;
+  document.querySelectorAll('.ptPersonCheck').forEach(c=>{const res=c.value.startsWith('r|'),k=c.value.slice(2);let b=null,am='';for(const date of dates){b=ptBelegt({date,von,bis,uid:res?'':k,resId:res?k:''},ohne);if(b){am=date;break}}
+    const eq=res&&equipment.find(x=>x.id===k),t=b?ptFmtD(am).slice(0,6)+' '+ptGrundTxt(b):eq&&['defekt','verloren'].includes(eq.state)?'in der Geräte-Liste als '+eq.state+' gemeldet':'';
+    const l=c.closest('label');let m=l.querySelector('.ptbel');if(!t){if(m)m.remove();return}if(!m){m=document.createElement('small');m.className='ptbel';l.appendChild(m)}m.textContent=t});
+}
+document.addEventListener('change',ev=>{const t=ev.target;if(['ptDate','ptDateBis','ptSkipWE','ptVon','ptBis'].includes(t.id))ptFreiZeigen();if(t.id==='ptAusGrund'){const f=$('ptAusFrei');f.classList.toggle('hidden',t.value!=='__frei__');if(t.value==='__frei__')f.focus()}});
 function ptSheet(e){
   const adm=role()==='admin';if(!adm)return;
+  if(e.typ==='ausfall'){ptAusfallSheet(e);return}
   const serieDates=ptSerieDates(e);
   const dateVon=e.serieVon||(serieDates.length?serieDates[0]:(e.date||''));
   const dateBis=e.serieBis||(serieDates.length?serieDates[serieDates.length-1]:(e.date||''));
@@ -400,13 +469,14 @@ function ptSheet(e){
   <div><label>Bis Datum (mehrtägig)</label><input class='t' type='date' id='ptDateBis' value='${esc(dateBis)}'></div></div>
   <label style='display:flex;gap:8px;align-items:center;font-weight:600'><input type='checkbox' id='ptSkipWE' ${skipWE?'checked':''}> Wochenende überspringen (Sa/So)</label>
   <div class='hint'>Urlaub oder Baustelle über mehrere Tage: Von- und Bis-Datum wählen – eingetragen wird jeder Tag einzeln, mit Haken ohne Samstag/Sonntag. Ohne Datum landet der Einsatz unten im Pool „Nicht terminiert“ und kann später auf einen Tag gezogen werden.${e.serieId?' Bearbeiten gilt für den ganzen Zeitraum.':''}</div>
-  <label>Status</label><select class='t' id='ptStatus'>${stListe().filter(x=>x.t||x.id===stF(e.status).id).map(x=>`<option value='${x.id}' ${x.id===stF(e.status).id?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
+  <label>Status</label><select class='t' id='ptStatus'><option value=''>Wie das Projekt (automatisch)</option>${stListe().filter(x=>x.t||(STATUS.eigen(e)&&x.id===e.status)).map(x=>`<option value='${x.id}' ${STATUS.eigen(e)&&x.id===stF(e.status).id?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
   <div class='ptduo'><div><label>Von</label><input class='t' type='time' id='ptVon' value='${esc(e.von||'06:45')}'></div>
   <div><label>Bis</label><input class='t' type='time' id='ptBis' value='${esc(e.bis||'16:45')}'></div></div>
   <label>Notiz</label><input class='t' id='ptNote' placeholder='z. B. Material mitnehmen' value='${esc(e.note||'')}'>
   <button class='primary' style='width:100%;margin-top:16px;padding:13px' data-a='ptSave' data-id='${esc(e.id||'')}'>Speichern</button>
   ${e.id?`<button class='btn' style='width:100%;margin-top:8px' data-a='ptDel' data-id='${esc(e.id)}'>Einsatz löschen</button>`:''}
   </div>`);
+  ptFreiZeigen();
 }
 /*/PLANTAFEL*/
 /* Status bearbeiten (nur Admins). Gearbeitet wird an einem Entwurf, geschrieben erst mit „Speichern“ – alles in einem Schritt. */
@@ -1802,7 +1872,9 @@ ptNew:()=>ptSheet({uid:auth.currentUser?auth.currentUser.uid:'',name:myName(),da
 ptPoolNew:()=>ptSheet({uid:auth.currentUser?auth.currentUser.uid:'',name:myName(),date:'',typ:'baustelle'}),
 ptSchedule:el=>{const e=ptEins.find(x=>x.id===el.dataset.id);if(e)ptSheet({...e,date:ptIso(new Date())})},
 ptToPool:el=>ptMove(el.dataset.id,'',''),
-ptResNew:()=>{if(role()!=='admin')return;const name=(prompt('Name für Fahrzeug/Gerät, z. B. Transporter, Anhänger, Gerüst:')||'').trim();if(!name)return;if(ptRes.find(r=>(r.name||'').toLowerCase()===name.toLowerCase())){alert('„'+name+'“ gibt es schon in der Plantafel.');return}ptSaveRes([...ptRes,{id:'r'+Date.now().toString(36)+rid(),name,kind:'Fahrzeug/Gerät'}]).then(()=>toast('Ressource angelegt')).catch(fail)},
+ptResNew:()=>ptResForm(''),ptResOpen:el=>ptResSheet(el.dataset.id),ptResEdit:el=>ptResForm(el.dataset.id),ptResSave:el=>ptResSave(el.dataset.id),ptResDel:el=>ptResDel(el.dataset.id),
+ptResPlan:el=>{const x=ptAlleRes().find(q=>q.id===el.dataset.id);ptSheet({resId:el.dataset.id,resName:x?x.name:'',date:ptIso(new Date()),typ:'baustelle'})},
+ptAusfallNeu:el=>ptAusfallSheet({resId:el.dataset.id||'',date:ptIso(new Date())}),ptAusfallSave:el=>ptAusfallSave(el.dataset.id),
 ptEdit:el=>{const e=ptEins.find(x=>x.id===el.dataset.id);if(e)ptSheet({...e})},
 ptSave:el=>{
   if(role()!=='admin')return;
@@ -1820,7 +1892,7 @@ ptSave:el=>{
   const orig=el.dataset.id?ptEins.find(x=>x.id===el.dataset.id):null;
   const removedIds=new Set(orig&&orig.serieId?ptEins.filter(x=>x.serieId===orig.serieId).map(x=>x.id):(el.dataset.id?[el.dataset.id]:[]));
   const serieId=dates.length>1?((orig&&orig.serieId)||('pts'+Date.now().toString(36)+rid())):'';
-  const base={typ,projectId:pid,pname:p?p.name:'',kunde:p?(p.kundeName||''):'',adresse:p?(p.adresse||''):'',von:$('ptVon').value,bis:$('ptBis').value,status:$('ptStatus').value,note:$('ptNote').value.trim(),...(serieId?{serieId,serieVon:dateVon,serieBis:dateBis||dateVon,serieSkipWE:skipWE}:{})};
+  const base={typ,projectId:pid,pname:p?p.name:'',kunde:p?(p.kundeName||''):'',adresse:p?(p.adresse||''):'',von:$('ptVon').value,bis:$('ptBis').value,status:$('ptStatus').value||'geplant',...($('ptStatus').value?{stEigen:true}:{}),note:$('ptNote').value.trim(),...(serieId?{serieId,serieVon:dateVon,serieBis:dateBis||dateVon,serieSkipWE:skipWE}:{})};
   if(!base.von||!base.bis){alert('Bitte Von- und Bis-Zeit eintragen.');return}
   if(base.bis<=base.von){alert('Die Bis-Zeit muss nach der Von-Zeit liegen.');return}
   /* Bestehende Tage behalten ihre id und die Verknüpfung zur Zeiterfassung: zugeordnet wird über Person + Datum. */
@@ -1834,8 +1906,7 @@ ptSave:el=>{
     return neu})});
   /* Einzelner Einsatz auf anderen Tag / andere Person geändert: gleicher Eintrag, nur verschoben. */
   if(orig&&!orig.serieId&&alte.length){entries[0].id=orig.id;if(orig.zeitId&&!entries[0].zeitId&&ptRowKey(entries[0])===ptRowKey(orig)){entries[0].zeitId=orig.zeitId;entries[0].zeitPid=orig.zeitPid||'';entries[0].quelle=orig.quelle||'plantafel'}}
-  if(dateVon){const clashes=entries.filter(en=>ptEins.find(x=>!removedIds.has(x.id)&&ptRowKey(x)===ptRowKey(en)&&x.date===en.date&&en.von<x.bis&&x.von<en.bis));
-  if(clashes.length&&!confirm([...new Set(clashes.map(en=>(en.resName||en.name)+' ist an '+clashes.filter(x=>ptRowKey(x)===ptRowKey(en)).length+' Tag(en) schon eingeplant.'))].join('\n')+'\n\nTrotzdem speichern?'))return}
+  if(!ptKlar(entries,removedIds,'Trotzdem speichern?'))return;
   const next=ptEins.filter(x=>!removedIds.has(x.id)).concat(entries);
   ptSel=entries[0].id;ptPick='';ptSaveAll(next).then(()=>{close();toast(dates.length>1?'Gespeichert: '+dates.length+' Tage ('+ptFmtD(dates[0])+'–'+ptFmtD(dates[dates.length-1])+(skipWE?', Wochenende übersprungen':'')+') für '+checks.length+' Personen':(checks.length>1?'Einsatz gespeichert für '+checks.length+' Personen':(dateVon?'Einsatz gespeichert':'Im Pool gespeichert')))}).catch(fail);
 },

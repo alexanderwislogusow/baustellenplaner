@@ -28,6 +28,10 @@ window.STATUS=(function(){
   function hat(l,id){return l.some(function(x){return x.id===id})}
   /* Unbekannte Kennung (z. B. gerade gelöscht): wie „geplant“ behandeln, damit nichts verschwindet. */
   function finde(l,id){return l.filter(function(x){return x.id===id})[0]||l.filter(function(x){return x.id==='geplant'})[0]}
+  /* Einsatz in der Plantafel: folgt dem Projekt, außer jemand hat den Status selbst gewählt (stEigen).
+     Vor 1.78 gab es das Kennzeichen nicht; „geplant“ und „bestaetigt“ kamen dort meist von der App. */
+  function eigen(e){return !!e.stEigen||!!(e.status&&e.status!=='geplant'&&e.status!=='bestaetigt')}
+  function einsatz(e,projekt){return !eigen(e)&&projekt&&(e.typ||'baustelle')==='baustelle'?projekt:(e.status||'geplant')}
   /* Schwarze oder weiße Schrift, je nachdem was auf der Farbe besser lesbar ist. */
   function schrift(f){
     var n=parseInt(farbe(f).slice(1),16),k=[n>>16&255,n>>8&255,n&255].map(function(v){v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});
@@ -35,5 +39,5 @@ window.STATUS=(function(){
     return 1.05/(h+.05)>=(h+.05)/.0556?'#ffffff':'#111111';
   }
   function stil(x){return 'background:'+farbe(x.farbe)+';color:'+schrift(x.farbe)+';border-color:'+farbe(x.farbe)}
-  return{liste:liste,hat:hat,finde:finde,fest:fest,farbe:farbe,schrift:schrift,stil:stil,MAX:MAX};
+  return{liste:liste,hat:hat,finde:finde,eigen:eigen,einsatz:einsatz,fest:fest,farbe:farbe,schrift:schrift,stil:stil,MAX:MAX};
 })();
