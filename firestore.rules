@@ -168,7 +168,7 @@ service cloud.firestore {
       }
     }
 
-    // Geräte & Schlüssel (Prototyp): nur Admins sehen und ändern die Daten.
+    // Geräte & Schlüssel: nur Admins sehen und ändern die Daten.
     match /equipment/{id} {
       allow read, create, update, delete: if isAdmin();
       match /verlauf/{eid} {

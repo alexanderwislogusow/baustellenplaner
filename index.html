@@ -858,7 +858,7 @@ async function confirmImpMerge(){
   }
 }
 const okUrl=l=>!l||/^https?:\/\//i.test(l);function exCount(){const n=document.querySelectorAll('.exc:checked').length;const b=$('exGo');if(b){b.textContent=n?'In '+n+(n===1?' Raum':' Räumen')+' einfügen':'Einfügen';b.disabled=!n}}function endDrag(save){if(!drag)return;const d=drag;drag=null;clearInterval(d.as);d.el.classList.remove('drag');S.sw=Date.now();const ids=[...d.card.querySelectorAll('.task')].map(t=>t.dataset.tk);if(save&&ids.join()!==d.ids.join()){const r=(roomsBy[activeId]||[]).find(x=>x.id===d.room);if(r&&r.tasks)ids.forEach((id,i)=>{if(r.tasks[id])r.tasks[id].o=i});const u={};ids.forEach((id,i)=>{u['tasks.'+id+'.o']=i});updateDoc(roomRef(d.room),u).catch(fail);logV(activeId,'aufgabe',roomName(d.room),'hat die Reihenfolge der Arbeitsschritte geändert')}render()}function renderVerlauf(){const L=$('vL');if(!L)return;const it=[];Object.entries(VL.by).forEach(([pid,a])=>a.forEach(x=>it.push({...x,pid})));it.sort((a,b)=>(b.at||0)-(a.at||0));const pn=id=>{const p=projects.find(q=>q.id===id);return p?p.name:'?'};const ppl=[...new Set(it.map(x=>x.name||'?'))].sort();const pj=[...new Set(it.map(x=>x.pid))];const opt=(a,v)=>a.map(([k,l])=>`<option value='${esc(k)}' ${v===k?'selected':''}>${esc(l)}</option>`).join('');$('vF').innerHTML=`<select class='t' style='grid-column:1/-1' data-vf='fj'><option value=''>Alle Projekte</option>${opt(pj.map(x=>[x,pn(x)]),VL.fj)}</select><select class='t' data-vf='fp'><option value=''>Alle Personen</option>${opt(ppl.map(x=>[x,x]),VL.fp)}</select><select class='t' data-vf='fa'><option value=''>Alle Arten</option>${opt(Object.entries(ART),VL.fa)}</select>`;const f=it.filter(x=>(!VL.fj||x.pid===VL.fj)&&(!VL.fp||x.name===VL.fp)&&(!VL.fa||x.k===VL.fa)).slice(0,300);L.innerHTML=(VL.err&&!it.length)?`<div class='empty'>Kein Zugriff auf den Verlauf.</div>`:f.length?f.map(x=>`<div class='nitem'><b>${esc(ART[x.k]||x.k)}</b> · ${esc(x.name)} ${esc(x.t)}<span class='who'>${esc(pn(x.pid))} · ${fmt(x.at)}${x.room?' · '+esc(x.room):''}</span></div>`).join(''):`<div class='empty' style='padding:14px'>Keine Einträge.</div>`}function openV(pid){if(!canV())return;sheet(`<h3>${ic('clock',18)} Verlauf</h3><div id='vF' style='display:grid;grid-template-columns:1fr 1fr;gap:8px'></div><div id='vL'></div>${role()==='admin'?`<button class='btn' style='margin-top:12px' data-a='verlaufClean'>${ic('trash',14)} Einträge über 90 Tage löschen</button>`:''}`);VL.by={};VL.fp='';VL.fa='';VL.fj=pid||'';VL.err=0;VL.u=vp().map(p=>onSnapshot(query(collection(db,'projects',p.id,'verlauf'),orderBy('at','desc'),limit(100)),sn=>{VL.by[p.id]=sn.docs.map(d=>({id:d.id,...d.data()}));renderVerlauf()},e=>{VL.err=1;renderVerlauf()}));renderVerlauf()}
-/* ===== Geräte & Schlüssel (Prototyp, nur Admins, offlinefähig) ===== */
+/* ===== Geräte & Schlüssel (nur Admins, offlinefähig) ===== */
 const EQST={lager:'Im Lager',draussen:'Draußen',defekt:'Defekt',verloren:'Verloren'};
 const EQTYPE={geraet:'Gerät',schluessel:'Schlüssel',maschine:'Maschine'};
 const eqNorm=c=>{let v=String(c||'').trim();try{const u=new URL(v);v=u.searchParams.get('geraet')||v}catch(e){}return v.toUpperCase().replace(/[^A-Z0-9_-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40)};
@@ -987,7 +987,7 @@ function syncEquipment(){
     equipment=snap.docs.map(d=>({id:d.id,...d.data()}));
     render();
     if(eqPendingCode){const c=eqNorm(eqPendingCode);eqPendingCode='';if(c)eqOpenCode(c)}
-  },e=>{console.error(e);eqErr=e.code==='permission-denied'?'Keine Berechtigung: Bitte einmal die neue komplette Firestore-Regel einfügen, dann geht der Prototyp.':'Geräte konnten nicht geladen werden: '+(e.code||e.message);eqLoaded=true;render()});
+  },e=>{console.error(e);eqErr=e.code==='permission-denied'?'Keine Berechtigung: Bitte einmal die neue komplette Firestore-Regel einfügen, dann gehen die Geräte.':'Geräte konnten nicht geladen werden: '+(e.code||e.message);eqLoaded=true;render()});
 }
 const eqSorted=()=>equipment.slice().sort((a,b)=>{
   const rank=x=>x.state==='draussen'?0:x.state==='defekt'||x.state==='verloren'?1:2;
@@ -998,7 +998,7 @@ function eqListHtml(){
   let list=eqSorted();
   if(eqFilter!=='alle')list=list.filter(x=>x.state===eqFilter);
   if(q)list=list.filter(x=>[x.name,x.id,x.holderName,x.projectName,x.note].join(' ').toLowerCase().includes(q));
-  if(eqErr)return `<div class='empty'><b>Prototyp noch nicht freigeschaltet</b>${esc(eqErr)}</div>`;
+  if(eqErr)return `<div class='empty'><b>Geräte noch nicht freigeschaltet</b>${esc(eqErr)}</div>`;
   if(!eqLoaded)return `<div class='empty'>Geräte werden geladen …</div>`;
   if(!equipment.length)return `<div class='empty'><span class='eico'>${ic('tool',30)}</span><b>Noch keine Geräte</b>Lege das erste Gerät oder den ersten Schlüssel an und klebe den QR-Code darauf.</div>`;
   if(!list.length)return `<div class='empty'><b>Nichts gefunden</b>Filter oder Suche ändern.</div>`;
@@ -1007,7 +1007,7 @@ function eqListHtml(){
 function eqHtml(){
   const n=s=>equipment.filter(x=>x.state===s).length;
   const chip=(k,l)=>`<button class='${eqFilter===k?'on':''}' data-a='eqFilter' data-f='${k}'>${l}</button>`;
-  return `<div class='top'><button class='iconbtn' data-a='goHome'>${ic('back')}</button><h2>Geräte &amp; Schlüssel</h2><span class='chip geplant'>Prototyp</span></div><div class='regen'></div>
+  return `<div class='top'><button class='iconbtn' data-a='goHome'>${ic('back')}</button><h2>Geräte &amp; Schlüssel</h2></div><div class='regen'></div>
   ${navigator.onLine?(eqPending?`<div class='eqoff'>Änderungen gespeichert – Synchronisierung läuft …</div>`:`<div class='eqoff ok'>✓ Online · alles synchronisiert</div>`):`<div class='eqoff'>Offline-Modus: Alles geht weiter. Änderungen werden auf dem Handy gespeichert und später automatisch synchronisiert.</div>`}
   <div class='eqduo'><button class='eqscan' data-a='eqScan'>${ic('scan',22)} Scannen</button><button class='eqmulti' data-a='eqMulti'>${ic('scan',22)} Mehrfach-Scan</button></div>
   <div class='eqgrid' style='margin-bottom:8px'><button class='btn' data-a='eqAdd'>＋ Neu anlegen</button><button class='btn' data-a='eqPrintAll'>${ic('print',18)} Alle QR drucken</button></div>
@@ -1355,7 +1355,7 @@ function eqWrite(id,patch,event,msg,opts){opts=opts||{};let eventId='';
   return eventId;
 }
 
-/* ===== Mehrfach-Scan (Prototyp, nur Admins) =====
+/* ===== Mehrfach-Scan (nur Admins) =====
    Ziel einmal wählen, dann Kamera / Handscanner (Tastatur + Enter) / Code.
    Jede Buchung sofort + offlinefähig über dieselben equipment-Daten. */
 function eqBeep(ok){
