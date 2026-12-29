@@ -15,7 +15,7 @@ label{display:block;font-size:.82rem;font-weight:700;color:var(--muted);text-tra
 .card{background:var(--card);border-radius:18px;box-shadow:var(--shadow);padding:14px;margin-bottom:12px}.card h3{font-size:1rem;margin-bottom:4px}
 .sec{display:flex;align-items:center;justify-content:space-between;margin:16px 2px 8px;font-size:.82rem;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
 .lnk{color:var(--pri);font-weight:700;font-size:.88rem;min-height:48px;display:inline-flex;align-items:center;text-transform:none;letter-spacing:0}.mut{color:var(--muted);font-size:.85rem}
-.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rw{display:flex;gap:8px;align-items:center}
+.tagk{border:2px solid var(--acc)}.tagk .dh{border:0;font-size:1.05rem}.tagz{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}.tag3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}.tag3 input,.tag3 select{padding-left:8px;padding-right:4px;min-width:0}.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rw{display:flex;gap:8px;align-items:center}
 .rw3{display:grid;grid-template-columns:1fr 1fr 1fr .8fr;gap:8px;align-items:end;margin-top:2px}.std{text-align:center}.std b{display:block;padding:11px 0;font-size:1rem}
 .pr{border-top:1px solid var(--line);padding:10px 0}.pr:first-child{border-top:none;padding-top:0}
 .ib{color:var(--muted);width:48px;height:48px;display:grid;place-items:center;flex:none;border-radius:10px}
@@ -46,7 +46,7 @@ details summary{font-weight:700;cursor:pointer;color:var(--pri)}
 #print{display:none}
 @media print{body{background:#fff;padding:0}body>*:not(#print){display:none!important}#print{display:block;color:#000;background:#fff;font-size:11pt;line-height:1.35}#print h1{font-size:20pt}.ph1{display:flex;justify-content:space-between;border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:12px}.ph1 .r{text-align:right}#print table{width:100%;border-collapse:collapse;margin:8px 0 12px}#print th,#print td{border:1px solid #888;padding:5px 7px;text-align:left;vertical-align:top;font-size:10.5pt}#print th{background:#eee}#print .kv th{width:32%}#print .ph1{align-items:flex-end}#print .ph1.cr{border-bottom:3px solid #c61a1a;padding-bottom:12px}#print .plogo{display:block;width:52mm;height:auto}#print .ph1.cr+h1{margin:0 0 2px}#print h2{font-size:12pt;margin:12px 0 4px}#print .txt{white-space:pre-wrap;border:1px solid #888;padding:7px;min-height:40px}#print .figs{display:grid;grid-template-columns:1fr 1fr;gap:8px}#print .figs div{break-inside:avoid;font-size:9pt}#print .figs img{width:100%;max-height:230px;object-fit:contain;border:1px solid #bbb}#print .sigs{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:22px;break-inside:avoid}#print .sigs img{height:70px;display:block}#print .sigs .ln{border-top:1px solid #000;margin-top:4px;padding-top:3px;font-size:9.5pt}#print .box{height:70px}}
 #boot{position:fixed;inset:0;z-index:200;background:var(--bg);color:var(--text);display:flex;align-items:center;justify-content:center;padding:20px}#boot .bcard{background:var(--card);border-radius:20px;box-shadow:var(--shadow);padding:28px 24px;max-width:380px;width:100%;text-align:center}#boot .bspin{width:44px;height:44px;margin:0 auto 16px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--pri);animation:bspin .8s linear infinite}@keyframes bspin{to{transform:rotate(360deg)}}#boot h1{font-size:1.2rem;font-weight:800;letter-spacing:-.02em;margin-bottom:8px}#boot p{font-size:.95rem;color:var(--muted);line-height:1.5}#boot .berr{display:none}#boot.failed .bload{display:none}#boot.failed .berr{display:block}#boot .bicon{width:56px;height:56px;margin:0 auto 14px;border-radius:50%;background:var(--warn2);color:var(--warn);display:grid;place-items:center}#boot .bretry{width:100%;min-height:56px;margin-top:18px;border:none;border-radius:14px;background:var(--pri);color:#fff;font-size:1.05rem;font-weight:700;cursor:pointer}@media (prefers-reduced-motion:reduce){#boot .bspin{animation:none}}</style><link rel='stylesheet' href='cramer.css'></head><body class='ber'><div id='band' class='band desk'><img src='cramer-c.svg' alt=''>Malerfachbetrieb</div><div id='boot' role='status' aria-live='polite'><div class='bcard'><div class='bload'><div class='bspin' aria-hidden='true'></div><h1>Berichte wird geladen …</h1><p>Einen Moment bitte.</p></div><div class='berr'><div class='bicon' aria-hidden='true'><svg width='28' height='28' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 3 2.5 20h19L12 3z'/><path d='M12 10v4'/><path d='M12 17.5h.01'/></svg></div><h1>Die App konnte nicht geladen werden</h1><p>Das liegt meist an einer fehlenden oder schwachen Internetverbindung. Prüfe deine Verbindung und versuche es dann erneut. Deine Daten gehen dabei nicht verloren.</p><button class='bretry' id='bootRetry' type='button'>Erneut versuchen</button></div></div></div><script>(function(){var done=false;function fail(){if(done)return;var b=document.getElementById('boot');if(b){b.classList.add('failed');b.setAttribute('role','alert')}}var t=setTimeout(fail,10000);window.__bspBoot={ready:function(){done=true;clearTimeout(t);var b=document.getElementById('boot');if(b)b.remove()},fail:fail};document.getElementById('bootRetry').addEventListener('click',function(){location.reload()});window.addEventListener('error',function(e){if(done)return;var tg=e.target;if(tg&&tg!==window){if(tg.tagName==='SCRIPT'&&tg.type==='module')fail();return}if(e.message)fail()},true)})();</script><div id='app'></div><div id='toast'></div><div id='print'></div><input type='file' id='fCam' accept='image/*' capture='environment' hidden><input type='file' id='fGal' accept='image/*' multiple hidden>
-<script type='module'>
+<script src='tag.js'></script><script type='module'>
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,onSnapshot,getDoc,getDocs,setDoc,updateDoc,deleteDoc,writeBatch,query,where} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
@@ -136,7 +136,7 @@ const inFeld=()=>{const a=document.activeElement;return !!(a&&a.closest&&a.close
 let zeiger=false,offenT=0;
 ['pointerdown','pointerup','pointercancel'].forEach(n=>document.addEventListener(n,()=>{zeiger=n==='pointerdown'},true));
 function spaeter(){clearTimeout(offenT);offenT=setTimeout(()=>{if(S.form||S.modal){offenT=0;return}if(zeiger||inFeld())return spaeter();offenT=0;render()},250)}
-function refresh(){if(S.form||S.modal)return;if(inFeld()){if(!offenT)spaeter();return}render()}
+function refresh(){tagLaden();if(S.form||S.modal)return;if(inFeld()){if(!offenT)spaeter();return}render()}
 
 function loadImg(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file);const i=new Image();i.onload=()=>{URL.revokeObjectURL(u);res(i)};i.onerror=()=>rej(new Error('Bild nicht lesbar'));i.src=u})}
 function scaled(img,max,q){const r=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*r));c.height=Math.max(1,Math.round(img.height*r));c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)}
@@ -188,9 +188,54 @@ const ptDate=()=>S.ptDate||todayS();
 const ptDayEins=()=>PT.eins.filter(e=>e.uid===myUid()&&e.date===ptDate()).sort((a,b)=>String(a.von||'').localeCompare(String(b.von||'')));
 const ptOverlap=(e,z)=>z&&z.uid===myUid()&&z.date===e.date&&tmin(z.from)<tmin(e.bis)&&tmin(e.von)<tmin(z.to);
 const ptKnownZeit=e=>e.zeitId?{id:e.zeitId,pid:e.zeitPid||e.projectId||S.proj}:((!e.projectId||e.projectId===S.proj)?rowsZ.find(z=>ptOverlap(e,z))||null:null);
+// ===== „Passt dein Tag?“: Plantafel als Vorschlag, einmal prüfen, ein Tipp speichert alles =====
+const T={key:'',tage:[],ed:{},busy:false};
+const offenP=()=>aktive().map(p=>p.id);
+async function tagLaden(){
+ if(!me||!PT.loaded||!projects.length||!canB()||previewing()){if(T.tage.length){T.tage=[];T.key='';refresh()}return}
+ const uid=me.uid,ks=TAG.kandidaten(PT.eins,uid,new Date());
+ const key=uid+'|'+S.proj+'|'+ks.map(t=>t.list.map(e=>e.id+e.von+e.bis+e.projectId).join()).join(';')+'|'+rowsZ.filter(z=>z.uid===uid).map(z=>z.id+z.date+z.from+z.to).join();
+ if(key===T.key||T.busy)return;T.key=key;
+ const r=await TAG.offen(ks,offenP(),async(pid,date)=>(await getDocs(query(collection(db,'projects',pid,'zeiten'),where('uid','==',uid),where('date','==',date)))).docs.map(d=>d.data()));
+ if(T.key!==key||!me||me.uid!==uid)return;
+ const alt=JSON.stringify(T.tage);T.tage=r;if(JSON.stringify(r)!==alt)refresh()}
+setInterval(()=>{if(!document.hidden)tagLaden()},60000);
+const tagWert=(t,e)=>Object.assign({from:e.von,to:e.bis,pid:projects.some(p=>p.id===e.projectId)?e.projectId:'',pause:t.list.length===1&&tmin(e.bis)-tmin(e.von)>360?30:0},T.ed[e.id]);
+const tagSumme=t=>t.list.reduce((a,e)=>{const w=tagWert(t,e);return a+dur(w.from,w.to,w.pause)},0);
+const tagKnopf=t=>`${ic('check')} Passt so · ${hm(tagSumme(t))} Std. speichern`;
+function tagHtml(){return T.tage.map(t=>{const mehr=t.list.length>1,heute=t.date===todayS();
+ return `<div class='card tagk'><div class='dh'><span>${heute?'Passt dein Tag heute?':'Passt dieser Tag?'}</span><span>${dayName(t.date)}, ${fmtD(t.date)}</span></div><div class='mut'>So steht es in der Plantafel. Stimmt etwas nicht, einfach ändern.${mehr?' Die Pause trägst du bei mehreren Einsätzen selbst ein.':''}</div>`
+ +t.list.map(e=>{const w=tagWert(t,e),ws=(e.typ||'baustelle')==='werkstatt',fest=!ws&&projects.some(p=>p.id===e.projectId);
+  return `<div class='tagz'><div class='rw'><b style='flex:1;min-width:0'>${esc(ws?'Werkstatt':fest?pn(e.projectId):(e.pname||'Einsatz'))}</b><button class='lnk' data-a='tagWeg' data-id='${esc(e.id)}'>War ich nicht</button></div>${e.note?`<div class='mut'>${esc(e.note)}</div>`:''}`
+  +(fest?'':`<label>${ws?'Zählt zu welcher Baustelle?':'Baustelle'}</label><select data-tg='pid' data-id='${esc(e.id)}'><option value=''>Bitte wählen …</option>${aktive().map(p=>`<option value='${esc(p.id)}' ${w.pid===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}</select>`)
+  +`<div class='tag3'><div><label>Von</label><input type='time' data-tg='from' data-id='${esc(e.id)}' value='${esc(w.from)}'></div><div><label>Bis</label><input type='time' data-tg='to' data-id='${esc(e.id)}' value='${esc(w.to)}'></div><div><label>Pause</label><select data-tg='pause' data-id='${esc(e.id)}'>${pauseOpts(w.pause)}</select></div></div></div>`}).join('')
+ +`<button class='btn p' style='width:100%;margin-top:14px;padding:15px' data-a='tagOk' data-d='${esc(t.date)}'>${tagKnopf(t)}</button></div>`}).join('')}
+const tagFeld=e=>{const x=e.target;if(!x.dataset||!x.dataset.tg)return;const t=T.tage.find(t=>t.list.some(q=>q.id===x.dataset.id));if(!t)return;
+ (T.ed[x.dataset.id]=T.ed[x.dataset.id]||{})[x.dataset.tg]=x.dataset.tg==='pause'?+x.value:x.value;
+ const b=document.querySelector(`[data-a=tagOk][data-d='${t.date}']`);if(b)b.innerHTML=tagKnopf(t)};
+document.addEventListener('input',tagFeld);document.addEventListener('change',tagFeld);
+async function tagSpeichern(date){const t=T.tage.find(x=>x.date===date);if(!t||T.busy)return;
+ const l=t.list.map(e=>({e,w:tagWert(t,e),name:(e.typ||'baustelle')==='werkstatt'?'Werkstatt':(e.pname||pn(e.projectId))}));
+ for(const x of l){if(!x.w.pid){alert(x.name+': Bitte eine Baustelle wählen.');return}if(!zeitOk(x.w.from,x.w.to,x.w.pause,x.name))return}
+ const s=l.map(x=>[tmin(x.w.from),tmin(x.w.to)>tmin(x.w.from)?tmin(x.w.to):tmin(x.w.to)+1440]).sort((a,b)=>a[0]-b[0]);
+ if(s.some((x,i)=>i&&x[0]<s[i-1][1])){alert('Die Zeiten überschneiden sich. Bitte Von und Bis prüfen.');return}
+ const luecke=s.reduce((a,x,i)=>i?a+x[0]-s[i-1][1]:0,0),brutto=s.reduce((a,x)=>a+x[1]-x[0],0);
+ if(brutto>360&&!luecke&&!l.some(x=>+x.w.pause)&&!confirm('Es ist keine Pause eingetragen. Stimmt das?'))return;
+ T.busy=true;toast('Wird gespeichert …');
+ /* Feste Dokument-ID je Einsatz: auch doppeltes Tippen oder ein zweites Gerät legt nichts doppelt an. */
+ const b=writeBatch(db),items=l.map(({e,w})=>{const id='pt_'+me.uid+'_'+e.id;b.set(doc(db,'projects',w.pid,'zeiten',id),{uid:me.uid,name:myName(),date,from:w.from,to:w.to,pause:+w.pause||0,note:[(e.typ==='werkstatt')?'Werkstatt':'',e.note||''].filter(Boolean).join(' · '),createdAt:Date.now(),quelle:'plantafel',plantafelId:e.id,typ:e.typ||'baustelle'});return{e,w,id}});
+ const c=b.commit();let ok;try{ok=await warte(c)}catch(err){T.busy=false;fail(err);return}
+ T.busy=false;T.key='';T.tage=T.tage.filter(x=>x.date!==date);items.forEach(x=>delete T.ed[x.e.id]);render();
+ toast(ok?'Gespeichert – schönen Feierabend!':'Gespeichert'+SPAETER);
+ const link=()=>tagVerknuepfen(items).catch(e=>console.warn('Plantafel nicht angepasst',e));if(ok)link();else c.then(link).catch(()=>{});tagLaden()}
+/* Plantafel darf nur ein Admin ändern; ohne Verknüpfung erkennt die App den Tag an der gespeicherten Zeit. */
+async function tagVerknuepfen(items){if(role()!=='admin')return;const ref=doc(db,'settings','plantafel'),s=await getDoc(ref);if(!s.exists()||!Array.isArray(s.data().einsaetze))return;
+ const eins=s.data().einsaetze.map(x=>{const i=items.find(q=>q.e.id===x.id);if(!i)return x;const u={...x,von:i.w.from,bis:i.w.to,zeitId:i.id,zeitPid:i.w.pid};if(u.von!==x.von||u.bis!==x.bis){delete u.serieId;delete u.serieVon;delete u.serieBis;delete u.serieSkipWE}return u});
+ await setDoc(ref,{einsaetze:eins,updatedAt:Date.now()},{merge:true})}
+document.addEventListener('toggle',e=>{if(e.target.id==='ptMehr')S.ptAuf=e.target.open},true);
 function ptHtml(){
  const d=ptDate(),list=ptDayEins(),take=list.filter(e=>['baustelle','werkstatt'].includes(e.typ||'baustelle'));
- let h=`<div class='sec'><span>Von Plantafel übernehmen</span></div><div class='card'><div class='g2'><div><label>Tag</label><input type='date' id='ptDate' value='${d}'></div><div><label>&nbsp;</label><button class='btn' style='width:100%;padding:13px' data-a='ptToday'>Heute</button></div></div>`;
+ let h=`<details class='card' id='ptMehr' ${S.ptAuf?'open':''}><summary>Bestimmten Tag aus der Plantafel übernehmen</summary><div class='g2'><div><label>Tag</label><input type='date' id='ptDate' value='${d}'></div><div><label>&nbsp;</label><button class='btn' style='width:100%;padding:13px' data-a='ptToday'>Heute</button></div></div>`;
  if(!PT.loaded)h+=`<div class='mut' style='margin-top:10px'>Plantafel wird geladen …</div>`;
  else if(PT.err)h+=`<div class='mut' style='margin-top:10px'>${esc(PT.err)}</div>`;
  else if(!list.length)h+=`<div class='mut' style='margin-top:10px'>Kein Einsatz von dir an diesem Tag in der Plantafel.</div>`;
@@ -199,7 +244,7 @@ function ptHtml(){
    return `<div class='er' style='margin-top:10px'><div style='flex:1;min-width:0'><b>${esc(e.von||'?')}–${esc(e.bis||'?')} Uhr · ${esc(titel)}</b><div class='mut'>${esc(PT_TYP[typ]||typ)}${e.status?' · '+esc(({geplant:'Geplant',bestaetigt:'Bestätigt',fertig:'Fertig & prüfen'})[e.status]||e.status):''}${e.note?' · '+esc(e.note):''}</div>${known?`<div class='mut'>Schon als Zeit übernommen – kein doppelter Eintrag.</div>`:''}</div>${can?`<button class='btn ${known?'':'p'}' data-a='ptTake' data-id='${esc(e.id)}'>${known?'Pause / Notiz bearbeiten':'Übernehmen'}</button>`:`<span class='mut'>keine Arbeitszeit</span>`}</div>`}).join('')
   +(take.filter(e=>!ptKnownZeit(e)).length>1?`<button class='btn p' style='width:100%;margin-top:12px;padding:14px' data-a='ptTakeAll'>Alle Einsätze vom Tag übernehmen</button>`:'')
   +`<div class='mut' style='margin-top:10px'>Stimmt die Plantafel für den Tag, übernimmst du den Einsatz hier als Zeit. Pause (30 Min. bei über 6 Std., sonst 0) und Notiz kannst du danach direkt nachbearbeiten.</div>`;
- return h+`</div>`}
+ return h+`</details>`}
 const ptLaeuft=new Set();
 async function ptTakeOne(e){
  if(ptLaeuft.has(e.id))throw new Error('Wird gerade übernommen …');
@@ -288,6 +333,7 @@ function zeitHtml(){
  const F=Object.assign(ed?{mDate:ed.date,mPause:ed.pause,mFrom:ed.from,mTo:ed.to,mNote:ed.note}:{mDate:todayS(),mPause:30,mFrom:'07:00',mTo:'16:00',mNote:''},S.zf);
  let h='';
  const all=zRows();const ws=weekStart();const wk=all.filter(e=>e.date>=ws).reduce((a,e)=>a+entMin(e),0);const tot=all.reduce((a,e)=>a+entMin(e),0);
+ h+=tagHtml();
  h+=`<div class='sums'><div><b>${hm(wk)}</b><span>Diese Woche (Std.)</span></div><div><b>${hm(tot)}</b><span>Gesamt Projekt (Std.)</span></div></div>`;
  h+=ptHtml();
  h+=`<div class='sec'><span>${ed?'Eintrag ändern':'Zeit nachtragen'}</span>${ed?`<button class='lnk' data-a='cancelEdit'>Abbrechen</button>`:''}</div><div class='card'><div class='g2'><div><label>Datum</label><input type='date' id='mDate' value='${esc(F.mDate)}'></div><div><label>Pause</label><select id='mPause'>${pauseOpts(F.mPause)}</select></div><div><label>Von</label><input type='time' id='mFrom' value='${esc(F.mFrom)}'></div><div><label>Bis</label><input type='time' id='mTo' value='${esc(F.mTo)}'></div></div><label>Tätigkeit (optional)</label><input id='mNote' value='${esc(F.mNote)}' placeholder='z. B. Spachteln EG'><div class='mut' style='margin-top:8px'>Beim Speichern wird dein Einsatz in der Plantafel an diese Zeit und Baustelle angepasst – kein doppelter Eintrag.</div><button class='btn p' style='width:100%;margin-top:12px;padding:14px' data-a='saveEntry'>${ic('check')} ${ed?'Änderung speichern':'Eintrag speichern'}</button></div>`;
@@ -430,6 +476,8 @@ let stashedDraft=null;const stashForm=()=>{if(S.form){stashedDraft=S.form;S.form
  if(!ok){toast('Eintrag gespeichert'+SPAETER);p.then(sync).catch(e=>console.warn('Plantafel nicht angepasst',e));return}
  try{await sync();toast('Eintrag gespeichert – Plantafel angepasst')}
  catch(e){console.error(e);toast('Eintrag gespeichert – Plantafel konnte nicht angepasst werden (nur Admin)')}},
+ tagOk(a){tagSpeichern(a.dataset.d)},
+ tagWeg(a){if(!confirm('Diesen Einsatz nicht als Zeit übernehmen?\n\nIn der Plantafel bleibt er stehen.'))return;const id=a.dataset.id;TAG.ausblenden(me.uid,[id]);T.tage=T.tage.map(t=>({date:t.date,list:t.list.filter(e=>e.id!==id)})).filter(t=>t.list.length);render()},
  ptToday(){S.ptDate=todayS();render()},
   async ptTake(a){const e=PT.eins.find(x=>x.id===a.dataset.id);if(!e)return;
    try{const r=await ptTakeOne(e);
