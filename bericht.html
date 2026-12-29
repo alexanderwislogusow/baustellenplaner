@@ -360,9 +360,9 @@ async function ptSyncZeitDel(zeitId){
  await setDoc(ref,{einsaetze:next,updatedAt:Date.now()},{merge:true});
 }
 
-const ACT={goHome:()=>{location.href='index.html'},goto(a){location.href='index.html'+(a.dataset.h?'#'+a.dataset.h:'')},sideTab(a){if(S.form)ACT.closeForm(a);if(S.form)return;S.tab=a.dataset.t;render();window.scrollTo(0,0)},
+let stashedDraft=null;const stashForm=()=>{if(S.form){stashedDraft=S.form;S.form=null;if(me)ls('bDraft_'+me.uid,JSON.stringify(stashedDraft))}};const ACT={goHome:()=>{stashForm();location.href='index.html'},goto(a){stashForm();location.href='index.html'+(a.dataset.h?'#'+a.dataset.h:'')},sideTab(a){stashForm();S.tab=a.dataset.t;if(S.tab==='bericht'&&stashedDraft){S.form=stashedDraft;stashedDraft=null}render();window.scrollTo(0,0)},
  noop(){},
- tab(a){S.tab=a.dataset.t;render();window.scrollTo(0,0)},
+ tab(a){stashForm();S.tab=a.dataset.t;if(S.tab==='bericht'&&stashedDraft){S.form=stashedDraft;stashedDraft=null}render();window.scrollTo(0,0)},
  prof(){S.modal='prof';render()},
  closeModal(){S.modal=null;S.lbId=null;render()},
  saveUser(){L.firma=$('uFirma').value.trim();S.modal=null;render();toast('Gespeichert')},
@@ -476,7 +476,7 @@ const ACT={goHome:()=>{location.href='index.html'},goto(a){location.href='index.
  openPh(a){S.modal='lb';S.lbId=a.dataset.id;render()},
  delPh(a){const id=a.dataset.id;const used=rowsB.some(r=>((r.d||{}).photos||[]).includes(id)||((r.d||{}).maengel||[]).some(m=>m.ph===id));if(!confirm(used?'Dieses Foto ist in einem gespeicherten Bericht. Trotzdem löschen?':'Foto löschen?'))return;const b=writeBatch(db);b.delete(doc(db,'projects',S.proj,'fotos',id));b.delete(doc(db,'projects',S.proj,'fotoFull',id));b.commit().catch(fail);rowsF=rowsF.filter(p=>p.id!==id);S.modal=null;S.lbId=null;render()},
  newReport(a){S.form=newDraft(a.dataset.t);draftSave();render();window.scrollTo(0,0)},
- closeForm(){if(!confirm('Entwurf verwerfen?'))return;S.form=null;draftSave();render()},
+ closeForm(){if(!confirm('Entwurf verwerfen?'))return;S.form=null;stashedDraft=null;draftSave();render()},
  addPerson(){S.form.d.persons.push({n:'',v:'07:00',b:'16:00',p:'30'});render()},
  delPerson(a){S.form.d.persons.splice(+a.dataset.i,1);render()},
  addMat(){S.form.d.mats.push({n:'',m:''});render()},
@@ -554,7 +554,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme)
 applyTheme();render();
 onAuthStateChanged(auth,user=>{if(window.__bspBoot)window.__bspBoot.ready();authReady=true;me=user;
  if(!user){Object.keys(unsub).forEach(k=>{if(unsub[k]){unsub[k]();unsub[k]=null}});projects=[];subKey='';projMode=null;zaKey='';ZA.orte=[];ZA.vor=[];ZA.edits={};ZA.err='';PT.eins=[];PT.loaded=false;PT.err='';render();return}
- try{const dr=JSON.parse(lg('bDraft_'+user.uid));if(dr&&dr.d){S.form=dr;S.tab='bericht'}}catch(e){}
+ if(['bericht','regie','abnahme','bedenken'].includes(HASH0)){try{const dr=JSON.parse(lg('bDraft_'+user.uid));if(dr&&dr.d){S.form=dr;S.tab='bericht'}}catch(e){}}
  unsub.u=onSnapshot(doc(db,'users',user.uid),s=>{myUser=s.exists()?s.data():null;afterRole()},e=>console.error(e));
  unsub.s=onSnapshot(doc(db,'settings','roles'),s=>{settings=s.exists()?s.data():{};afterRole()},e=>console.error(e));
  startProjects('all');render();if(S.form)toast('Entwurf wiederhergestellt')});
