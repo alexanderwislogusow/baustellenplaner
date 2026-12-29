@@ -14,9 +14,9 @@ service cloud.firestore {
     }
     function defaults() {
       return {
-        'mitarbeiter': {'abhaken': true, 'notizen': true, 'zusatz': true, 'matstatus': true, 'matbearb': true, 'projstatus': true, 'alleprojekte': true, 'berichte': true, 'berichtealle': true},
-        'azubi': {'abhaken': true, 'notizen': true, 'alleprojekte': true, 'berichte': true},
-        'sub': {'abhaken': true, 'notizen': true, 'berichte': true}
+        'mitarbeiter': {'abhaken': true, 'notizen': true, 'zusatz': true, 'matstatus': true, 'matbearb': true, 'projstatus': true, 'projanlegen': false, 'projloeschen': false, 'alleprojekte': true, 'berichte': true, 'berichtealle': true, 'verlauf': false},
+        'azubi': {'abhaken': true, 'notizen': true, 'zusatz': false, 'matstatus': false, 'matbearb': false, 'projstatus': false, 'projanlegen': false, 'projloeschen': false, 'alleprojekte': true, 'berichte': true, 'berichtealle': false, 'verlauf': false},
+        'sub': {'abhaken': true, 'notizen': true, 'zusatz': false, 'matstatus': false, 'matbearb': false, 'projstatus': false, 'projanlegen': false, 'projloeschen': false, 'alleprojekte': false, 'berichte': true, 'berichtealle': false, 'verlauf': false}
       };
     }
     function can(c) {
@@ -47,20 +47,32 @@ service cloud.firestore {
         && request.resource.data.role == 'neu'
         && request.resource.data.keys().hasOnly(['role', 'name', 'email', 'createdAt']);
       allow update: if signedIn() && (
-        (isAdmin() && changed().hasOnly(['role', 'name', 'email']))
+        (isAdmin() && changed().hasOnly(['role', 'name', 'email'])
+          && !(request.auth.uid == uid && 'role' in changed()))
         || (request.auth.uid == uid && changed().hasOnly(['name'])));
-      allow delete: if isAdmin();
+      allow delete: if isAdmin() && request.auth.uid != uid;
     }
 
-    match /settings/{id} {
+    // Rollen/Rechte muss jeder Angemeldete lesen koennen (App prueft damit),
+    // Plantafel nur mit Rolle (nicht 'neu'), schreiben nur Admins.
+    match /settings/roles {
       allow read: if signedIn();
       allow write: if isAdmin();
+    }
+    match /settings/plantafel {
+      allow read: if signedIn() && role() != 'neu';
+      allow write: if isAdmin();
+    }
+    match /settings/{id} {
+      allow read, write: if isAdmin();
     }
 
     match /projects/{pid} {
       allow read: if signedIn() && (can('alleprojekte') || request.auth.uid in resource.data.get('members', []));
-      allow create: if can('projanlegen');
-      allow delete: if can('projloeschen');
+      allow create: if can('projanlegen')
+        && request.auth.uid in request.resource.data.get('members', []);
+      allow delete: if can('projloeschen')
+        && (can('alleprojekte') || request.auth.uid in resource.data.get('members', []));
       allow update: if signedIn()
         && (can('alleprojekte') || request.auth.uid in resource.data.get('members', []))
         && (isAdmin()
@@ -74,8 +86,9 @@ service cloud.firestore {
 
       match /rooms/{rid} {
         allow read: if signedIn() && seesProject(pid);
-        allow create: if can('projanlegen');
-        allow delete: if can('projloeschen');
+        allow create: if can('projanlegen')
+          && (!exists(/databases/$(database)/documents/projects/$(pid)) || seesProject(pid));
+        allow delete: if can('projloeschen') && seesProject(pid);
         allow update: if signedIn() && seesProject(pid)
           && (isAdmin()
             || (changed().hasOnly(['tasks']) && (can('abhaken') || can('zusatz')))
@@ -102,7 +115,7 @@ service cloud.firestore {
         allow create: if ownCreate(pid);
         // Sortieren (Vorher/Nachher/Mangel/Sonstiges) und Raum nachtragen.
         allow update: if ownEdit() && changed().hasOnly(['cat', 'room'])
-          && request.resource.data.cat in ['Vorher', 'Nachher', 'Mangel', 'Sonstiges'];
+          && request.resource.data.get('cat', 'Sonstiges') in ['Vorher', 'Nachher', 'Mangel', 'Sonstiges'];
         allow delete: if ownEdit();
       }
 
@@ -149,7 +162,7 @@ service cloud.firestore {
       }
 
       match /verlauf/{id} {
-        allow read: if can('verlauf');
+        allow read: if can('verlauf') && seesProject(pid);
         allow create: if signedIn() && request.resource.data.uid == request.auth.uid && seesProject(pid);
         allow delete: if isAdmin();
       }
@@ -168,7 +181,7 @@ service cloud.firestore {
       allow get: if resource.data.active == true
         || (signedIn() && resource.data.uid == request.auth.uid) || isAdmin();
       allow list: if false;
-      allow create: if signedIn()
+      allow create: if isAdmin()
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.active == false
         && seesProject(request.resource.data.projectId)
@@ -180,7 +193,11 @@ service cloud.firestore {
           // Automatischer Abgleich in denselben Link: Berechtigte dürfen nur
           // Projektname/Zeitstempel der aktiven Freigabe aktualisieren.
           || (resource.data.active == true && seesProject(resource.data.projectId)
-            && changed().hasOnly(['projectName', 'updatedAt'])));
+            && changed().hasOnly(['projectName', 'updatedAt']))
+          // Widerrufen darf jeder mit Berichte-Recht, der das Projekt sieht.
+          || (resource.data.active == true && request.resource.data.active == false
+            && seesProject(resource.data.projectId)
+            && changed().hasOnly(['active', 'revokedAt', 'revokedBy'])));
       allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
 
       match /rooms/{rid} {
@@ -198,10 +215,10 @@ service cloud.firestore {
 
 
     // Zeitachse (Test): Orte und Vorschläge der Begleit-App.
-    // Jeder sieht und ändert nur die eigenen Daten (uid muss die eigene sein).
+    // Nur Admins (Test Alexander/Daniel), jeder nur die eigenen Daten.
     match /zeitachseOrte/{id} {
-      allow read, delete: if signedIn() && resource.data.uid == request.auth.uid;
-      allow create: if signedIn()
+      allow read, delete: if isAdmin() && resource.data.uid == request.auth.uid;
+      allow create: if isAdmin()
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.keys().hasOnly(['uid', 'projectId', 'projectName', 'name', 'typ', 'lat', 'lng', 'radius', 'updatedAt'])
         && request.resource.data.typ in ['baustelle', 'werkstatt', 'zuhause']
@@ -211,7 +228,7 @@ service cloud.firestore {
         && request.resource.data.lng >= -180 && request.resource.data.lng <= 180
         && request.resource.data.radius is number
         && request.resource.data.radius >= 20 && request.resource.data.radius <= 1000;
-      allow update: if signedIn()
+      allow update: if isAdmin()
         && resource.data.uid == request.auth.uid
         && request.resource.data.uid == resource.data.uid
         && request.resource.data.keys().hasOnly(['uid', 'projectId', 'projectName', 'name', 'typ', 'lat', 'lng', 'radius', 'updatedAt'])
@@ -224,11 +241,11 @@ service cloud.firestore {
         && request.resource.data.radius >= 20 && request.resource.data.radius <= 1000;
     }
     match /zeitachseVorschlaege/{id} {
-      allow read, delete: if signedIn() && resource.data.uid == request.auth.uid;
-      allow create: if signedIn()
+      allow read, delete: if isAdmin() && resource.data.uid == request.auth.uid;
+      allow create: if isAdmin()
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.status == 'vorschlag';
-      allow update: if signedIn()
+      allow update: if isAdmin()
         && resource.data.uid == request.auth.uid
         && request.resource.data.uid == resource.data.uid
         && request.resource.data.status in ['vorschlag', 'bestaetigt', 'verworfen'];

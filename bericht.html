@@ -82,11 +82,13 @@ let me=null,authReady=false,myUser=null,settings={},projects=[],rowsZ=[],rowsB=[
 const ZA={orte:[],vor:[],err:'',edits:{},mergeSel:{},form:{name:'',typ:'baustelle',radius:'150',lat:'',lng:'',proj:''}}; const PT={eins:[],loaded:false,err:''};
 const unsub={};
 const HASH0=(location.hash||'').replace('#','');const QP=new URLSearchParams(location.search);let pendingForm=['regie','abnahme','bedenken'].includes(HASH0)?HASH0:'';const S={tab:['bericht','fotos','archiv','zeit'].includes(HASH0)?HASH0:(pendingForm?'bericht':'zeit'),form:null,edit:null,modal:null,lbId:null,filter:'Alle',pick:null,pickCat:null,proj:QP.get('proj')||lg('berichtProj')||'',ptDate:''};if(QP.get('proj'))ls('berichtProj',S.proj);
-const role=()=>myUser?(myUser.role||'neu'):null;
-const enforce=()=>settings.enforce===true;
+const realRole=()=>myUser?(myUser.role||'neu'):null;
+const previewRole=lg('previewRole')||'';
+const role=()=>realRole()==='admin'&&['mitarbeiter','azubi','sub'].includes(previewRole)?previewRole:realRole();
+const previewing=()=>role()!==realRole();
 const DEFC={mitarbeiter:{berichte:true,berichtealle:true,alleprojekte:true},azubi:{berichte:true,alleprojekte:true},sub:{berichte:true},neu:{}};
 const capsOf=r=>r==='admin'?{berichte:true,berichtealle:true,alleprojekte:true}:Object.assign({},DEFC[r]||{},(settings.caps||{})[r]||{});
-const canB=()=>!enforce()||role()==='admin'||!!capsOf(role()).berichte;
+const canB=()=>role()==='admin'||!!capsOf(role()).berichte;
 const viewAll=()=>role()==='admin'||(!!capsOf(role()).berichtealle&&deniedRole!==role());
 const myUid=()=>me?me.uid:'';
 const myName=()=>(myUser&&myUser.name)||(me&&me.displayName)||(me&&me.email||'').split('@')[0]||'Unbekannt';
@@ -97,7 +99,7 @@ const fRows=()=>rowsF.slice().sort((a,b)=>b.ts-a.ts);
 const roomOpts=()=>rowsR.concat(['Außen / Sonstiges']);
 const canZ=e=>e.uid===myUid()||role()==='admin';
 
-function wantMode(){if(enforce()&&role()!==null&&role()!=='admin'&&!capsOf(role()).alleprojekte)return 'mine';if(allDenied!==null&&allDenied===String(role()))return 'mine';return 'all'}
+function wantMode(){if(role()!==null&&role()!=='admin'&&!capsOf(role()).alleprojekte)return 'mine';if(allDenied!==null&&allDenied===String(role()))return 'mine';return 'all'}
 function ensureProj(){if(!projects.find(p=>p.id===S.proj)){S.proj=projects.length?projects[0].id:''}ls('berichtProj',S.proj)}
 function startProjects(mode){if(unsub.p)unsub.p();projMode=mode;const src=mode==='mine'?query(collection(db,'projects'),where('members','array-contains',me.uid)):collection(db,'projects');unsub.p=onSnapshot(src,snap=>{msg='';projects=snap.docs.map(d=>Object.assign({id:d.id},d.data())).filter(p=>(p.status||(p.archived?'beendet':'inarbeit'))!=='beendet').sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));ensureProj();subData();refresh();if(pendingForm&&S.proj&&!S.form){const t=pendingForm;pendingForm='';S.form=newDraft(t);draftSave();render();window.scrollTo(0,0)}},e=>{if(mode==='all'&&e.code==='permission-denied'){allDenied=String(role());startProjects('mine');return}projects=[];msg='Kein Zugriff – bitte beim Admin melden.';refresh()})}
 function subData(){const pid=S.proj;const key=pid+'|'+(viewAll()?'a':'m')+'|'+myUid();if(key===subKey)return;subKey=key;['z','b','f','r'].forEach(k=>{if(unsub[k]){unsub[k]();unsub[k]=null}});rowsZ=[];rowsB=[];rowsF=[];rowsR=[];if(!pid||!me)return;const all=viewAll();
@@ -328,7 +330,8 @@ function pickPhoto(cb,cat,gal){S.pick=cb||null;S.pickCat=cat||null;$(gal?'fGal':
    dann geplanter Einsatz gleicher Person/Tag/Baustelle, dann einziger Baustellen-
    Einsatz des Tages, sonst neu. Umgekehrt erzeugt die Plantafel keine Zeiten. */
 async function ptSyncZeit(items){
- if(!items.length)return;
+ if(previewing())throw new Error('Vorschau');
+  if(!items.length)return;
  const ref=doc(db,'settings','plantafel'),snap=await getDoc(ref);
  let eins=snap.exists()&&Array.isArray(snap.data().einsaetze)?snap.data().einsaetze.slice():[];
  let changed=false;
@@ -346,6 +349,7 @@ async function ptSyncZeit(items){
  if(changed)await setDoc(ref,{einsaetze:eins,updatedAt:Date.now()},{merge:true});
 }
 async function ptSyncZeitDel(zeitId){
+  if(previewing())throw new Error('Vorschau');
  const ref=doc(db,'settings','plantafel'),snap=await getDoc(ref);
  if(!snap.exists()||!Array.isArray(snap.data().einsaetze))return;
  const eins=snap.data().einsaetze,idx=eins.findIndex(e=>e.zeitId===zeitId);
