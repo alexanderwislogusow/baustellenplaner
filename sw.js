@@ -1,4 +1,4 @@
-const V='1.83.0';const C='bsp-'+V;const SHELL=['./','./index.html','./bericht.html','./rundgang.html','./version.js','./tag.js','./status.js','./buero.html','./buero-import.js','./buero-rechnen.js','./manifest.json','./icon.svg','./qr.js','./geraete-bilder.js','./cramer.css','./cramer-logo.png','./cramer-c.svg','./farbband.webp'];
+const V='1.84.0';const C='bsp-'+V;const SHELL=['./','./index.html','./bericht.html','./rundgang.html','./version.js','./tag.js','./status.js','./buero.html','./buero-import.js','./buero-rechnen.js','./manifest.json','./icon.svg','./qr.js','./geraete-bilder.js','./cramer.css','./cramer-logo.png','./cramer-c.svg','./farbband.webp'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(SHELL.map(u=>new Request(u,{cache:'reload'})))))});
 self.addEventListener('message',e=>{if(e.data==='SKIP_WAITING')self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
