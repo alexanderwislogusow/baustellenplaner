@@ -87,6 +87,17 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Büro: Kunden, Preise und Angebote. Nur Admins, für alle anderen gesperrt.
+    match /kunden/{id} {
+      allow read, write: if isAdmin();
+    }
+    match /leistungen/{id} {
+      allow read, write: if isAdmin();
+    }
+    match /angebote/{id} {
+      allow read, write: if isAdmin();
+    }
+
     match /projects/{pid} {
       allow read: if signedIn() && (can('alleprojekte') || request.auth.uid in resource.data.get('members', []));
       allow create: if can('projanlegen')
