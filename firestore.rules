@@ -198,6 +198,11 @@ service cloud.firestore {
       }
 
       // Aufmaß aus Daniels Laser-App: Maße, Zuordnung und Pins in einem Dokument.
+      // Alte Berichte und Chats aus Plancraft: nur Admins.
+      match /plancraft/{id} {
+        allow read, write: if isAdmin();
+      }
+
       match /aufmass/{id} {
         allow read: if signedIn() && seesProject(pid);
         allow create, update: if signedIn() && seesProject(pid) && can('berichte');

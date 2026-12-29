@@ -146,19 +146,26 @@ window.BIMP=(function(){
     var n=cent(o.netto),a=dart(o.art),nr=txt(o.nr,60);
     return{art:a,nr:nr,datum:datum(o.datum),name:txt(o.name,200)||[ARTEN[a],nr].filter(Boolean).join(' '),kunde:txt(o.kunde,200),projekt:txt(o.projekt,200),status:txt(o.status,60),positionen:pos,summeCt:n!=null?n:pos.reduce(function(x,p){return x+(p.summeCt||0)},0),bruttoCt:cent(o.brutto)};
   }
+  function hash(t){var a=5381,b=52711,i;for(i=0;i<t.length;i++){a=(a*33^t.charCodeAt(i))>>>0;b=(b*31+t.charCodeAt(i))>>>0}return a.toString(36)+b.toString(36)}
+  function bericht(o){return{projektnr:txt(o.projektnr,60),projekt:txt(o.projekt,200),d:{k:'bericht',art:txt(o.art,80)||'Bericht',nr:txt(o.nr,60),datum:datum(o.datum),titel:txt(o.titel,200),autor:txt(o.autor,120),text:txt(o.text,60000)}}}
+  function chat(o){return{projektnr:txt(o.projektnr,60),projekt:txt(o.projekt,200),n:arr(o.nachrichten).map(function(m){var z=String(m.zeit||'').match(/^(\d{1,2}):(\d{2})/);return{d:datum(m.datum),z:z?('0'+z[1]).slice(-2)+':'+z[2]:'',n:txt(m.name,120),t:txt(m.text,8000)}}).filter(function(m){return m.t})}}
+  /* Gleicher Bericht = gleiche Kennung, dann entsteht beim zweiten Einlesen nichts doppelt. */
+  function bid(d){return 'b'+hash(norm(d.art)+'|'+d.datum+'|'+(d.nr?'n'+norm(d.nr):norm(d.titel)+'|'+norm(d.autor)+'|'+norm(d.text)))}
+  function mkey(m){return m.d+'|'+m.z+'|'+norm(m.n)+'|'+hash(m.t)}
   /* Antwort von Claude lesen: JSON als Datei oder eingefügter Text, auch mehrere Blöcke hintereinander. */
   function paket(roh){
     var t=String(roh||'').replace(/^\uFEFF/,''),bl=[],i=0;
     while(i<t.length){var a=t.indexOf('{',i);if(a<0)break;var tief=0,q=false,e=-1,j;
       for(j=a;j<t.length;j++){var c=t[j];if(q){if(c==='\\')j++;else if(c==='"')q=false}else if(c==='"')q=true;else if(c==='{')tief++;else if(c==='}'&&--tief===0){e=j;break}}
-      if(e<0){if(/"(kunden|leistungen|projekte|dokumente)"/.test(t.slice(a)))throw new Error('Der Text ist abgeschnitten. Bitte Claude, die Daten auf kleinere Dateien aufzuteilen.');break}
-      try{bl.push(JSON.parse(t.slice(a,e+1)))}catch(x){if(/"(kunden|leistungen|projekte|dokumente)"/.test(t.slice(a,e+1)))throw new Error('Die Daten sind nicht lesbar. Bitte Claude um gültiges JSON als Datei.')}
+      if(e<0){if(/"(kunden|leistungen|projekte|dokumente|berichte|chats)"/.test(t.slice(a)))throw new Error('Der Text ist abgeschnitten. Bitte Claude, die Daten auf kleinere Dateien aufzuteilen.');break}
+      try{bl.push(JSON.parse(t.slice(a,e+1)))}catch(x){if(/"(kunden|leistungen|projekte|dokumente|berichte|chats)"/.test(t.slice(a,e+1)))throw new Error('Die Daten sind nicht lesbar. Bitte Claude um gültiges JSON als Datei.')}
       i=e+1}
-    var out={kunden:[],leistungen:[],projekte:[],dokumente:[]},da=false;
-    bl.forEach(function(d){if(!d||typeof d!=='object')return;['kunden','leistungen','projekte','dokumente'].forEach(function(k){if(Array.isArray(d[k]))da=true});
+    var out={kunden:[],leistungen:[],projekte:[],dokumente:[],berichte:[],chats:[]},da=false;
+    bl.forEach(function(d){if(!d||typeof d!=='object')return;['kunden','leistungen','projekte','dokumente','berichte','chats'].forEach(function(k){if(Array.isArray(d[k]))da=true});
       arr(d.kunden).forEach(function(o){var m={},r=KF.map(function(f,n){m[f[0]]=n;return o[f[0]]}),x=kunde(r,m);if(kname(x))out.kunden.push(x)});
       arr(d.leistungen).forEach(function(o){var x={nr:txt(o.nr,60),name:txt(o.name,300)||txt(o.text,150).split('\n')[0],text:txt(o.text,6000),einheit:txt(o.einheit,20),gruppe:txt(o.gruppe,100),typ:/material|artikel/.test(norm(o.typ))?'material':'leistung',preisCt:cent(o.preis),ekCt:cent(o.ek)};if(x.name)out.leistungen.push(x)});
       arr(d.projekte).forEach(function(o){var x=projekt(o);if(x.name)out.projekte.push(x)});
+      arr(d.berichte).forEach(function(o){var x=bericht(o);if(x.d.text||x.d.titel)out.berichte.push(x)});arr(d.chats).forEach(function(o){var x=chat(o);if(x.n.length)out.chats.push(x)});
       arr(d.dokumente).forEach(function(o){out.dokumente.push(dokument(o))})});
     if(!da)throw new Error('Darin stehen keine Daten für das Büro. Kopiere den Auftrag noch einmal und füge die ganze Antwort ein.');
     return out;
@@ -172,5 +179,5 @@ window.BIMP=(function(){
     if(!a&&n.length>5)a=f(function(p){var m=norm(p.name);return m.length>5&&(m.indexOf(n)>=0||n.indexOf(m)>=0)});
     return a?{p:a,sicher:false}:null;
   }
-  return{PF:PF,pstatus:pstatus,projekt:projekt,raeume:raeume,ARTEN:ARTEN,dokument:dokument,datum:datum,paket:paket,treffer:treffer,text:text,csv:csv,xlsx:xlsx,gaeb:gaeb,cent:cent,norm:norm,KF:KF,LF:LF,zuordnen:zuordnen,kunde:kunde,kname:kname,leistung:leistung,abgleich:abgleich,kkey:kkey,lkey:lkey};
+  return{bid:bid,mkey:mkey,PF:PF,pstatus:pstatus,projekt:projekt,raeume:raeume,ARTEN:ARTEN,dokument:dokument,datum:datum,paket:paket,treffer:treffer,text:text,csv:csv,xlsx:xlsx,gaeb:gaeb,cent:cent,norm:norm,KF:KF,LF:LF,zuordnen:zuordnen,kunde:kunde,kname:kname,leistung:leistung,abgleich:abgleich,kkey:kkey,lkey:lkey};
 })();

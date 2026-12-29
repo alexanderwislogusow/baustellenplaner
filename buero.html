@@ -78,12 +78,12 @@ const eur=c=>c==null?'':(c/100).toLocaleString('de-DE',{style:'currency',currenc
 const komma=c=>c==null?'':(c/100).toFixed(2).replace('.',',');
 const dat=d=>d?d.split('-').reverse().join('.'):'';
 const COL={kunden:'Kunden',leistungen:'Leistungen und Material',angebote:'Angebote und Rechnungen'};
-let me=null,bereit=false,myUser=null,D={kunden:[],leistungen:[],angebote:[]},P=[],da={},gesperrt=false,unsub=[],V={s:'start'},Q='',IM=null;
+let me=null,bereit=false,myUser=null,D={kunden:[],leistungen:[],angebote:[]},P=[],da={},gesperrt=false,unsub=[],ALTP=(location.hash.match(/^#projekt=([\w-]+)$/)||[])[1]||'',V=ALTP?{s:'alt',id:ALTP}:{s:'start'},Q='',IM=null;
 const vorschau=()=>['mitarbeiter','azubi','sub'].includes(lg('previewRole')||'');
 const admin=()=>!!myUser&&myUser.role==='admin'&&!vorschau();
 const lname=(a,b)=>String(a).localeCompare(String(b),'de',{numeric:true});
 const geh=(s,x)=>{V={s,...x};Q='';history.pushState(V,'');render();scrollTo(0,0)};
-const zurueck=()=>{if(V.s==='start')location.href='index.html';else history.back()};
+const zurueck=()=>{if(V.s==='alt')location.href='index.html#projekt='+V.id;else if(V.s==='start')location.href='index.html';else history.back()};
 window.addEventListener('popstate',e=>{V=e.state&&e.state.s?e.state:{s:'start'};Q='';if(V.s!=='import')IM=null;render()});
 const top=(t,sub)=>`<div class='top'><button class='icb' data-a='back' aria-label='Zurück'>${ic('back')}</button><div><h1>${t}</h1>${sub?`<div class='sub'>${sub}</div>`:''}</div></div>`;
 const leer=(b,t)=>`<div class='empty'><b>${b}</b>${t}</div>`;
@@ -93,13 +93,13 @@ function render(){
   else if(!me)h=top('Büro')+leer('Nicht angemeldet','Bitte zuerst im Baustellenplaner anmelden.');
   else if(!admin())h=top('Büro')+leer('Nur für Admins',vorschau()?'Du siehst die App gerade in einer Vorschau. Stelle im Profil wieder auf „Admin“.':'Kunden und Preise sehen nur Admins.');
   else if(gesperrt)h=top('Büro')+`<div class='card hinw'><h3>In Firebase fehlt noch die neue Regel</h3><p class='mut'>Füge die komplette Firestore-Regel in Firebase ein und veröffentliche sie. Danach diese Seite neu öffnen.</p></div>`;
-  else h=({start,kunden:kundenS,kunde:kundeS,leistungen:leistS,leistung:leistF,angebote:angS,angebot:angF,import:impS,claude:claudeS}[V.s]||start)();
+  else h=({start,kunden:kundenS,kunde:kundeS,leistungen:leistS,leistung:leistF,angebote:angS,angebot:angF,import:impS,claude:claudeS,alt:altS}[V.s]||start)();
   $('app').innerHTML=h;
 }
 const zeile=(a,id,b,s,r)=>`<button class='kl' data-a='${a}' data-id='${esc(id)}'><span><b>${esc(b)}</b>${s?`<small>${esc(s)}</small>`:''}</span>${r?`<em>${esc(r)}</em>`:''}${ic('go',18)}</button>`;
 function start(){
   const k=(a,i,t,s)=>`<button class='big2' data-a='${a}'><span class='ico'>${ic(i)}</span><span style='flex:1'><b>${t}</b><span>${s}</span></span>${ic('go',18)}</button>`,n=(c,e,m)=>da[c]?D[c].length+' '+(D[c].length===1?e:m):'Wird geladen …';
-  return top('Büro','Nur für Admins sichtbar')+`<main>${k('kunden','user','Kunden',n('kunden','Kunde','Kunden'))}${k('leistungen','liste','Leistungen und Material',n('leistungen','Eintrag mit Preis','Einträge mit Preisen'))}${k('angebote','doc','Angebote und Rechnungen',n('angebote','Dokument','Dokumente'))}<div class='sec'><span>Daten</span></div>${k('claude','imp','Mit Claude aus Plancraft kopieren','Kunden, Preise, Projekte, Angebote, Rechnungen')}${k('import','doc','Datei einlesen','CSV, Excel oder GAEB')}${k('sichern','exp','Sicherung herunterladen','Alles aus dem Büro als Datei')}<p class='mut'>Rechnungen schreibt ihr weiter in Plancraft.</p></main>`;
+  return top('Büro','Nur für Admins sichtbar')+`<main>${k('kunden','user','Kunden',n('kunden','Kunde','Kunden'))}${k('leistungen','liste','Leistungen und Material',n('leistungen','Eintrag mit Preis','Einträge mit Preisen'))}${k('angebote','doc','Angebote und Rechnungen',n('angebote','Dokument','Dokumente'))}<div class='sec'><span>Daten</span></div>${k('claude','imp','Mit Claude aus Plancraft kopieren','Kunden, Preise, Projekte, Berichte und mehr')}${k('import','doc','Datei einlesen','CSV, Excel oder GAEB')}${k('sichern','exp','Sicherung herunterladen','Alles aus dem Büro als Datei')}<p class='mut'>Rechnungen schreibt ihr weiter in Plancraft.</p></main>`;
 }
 const suche=p=>`<input class='such' id='such' type='search' placeholder='${p}' value='${esc(Q)}' autocomplete='off' aria-label='Suchen'>`;
 const trifft=(...f)=>{const w=Q.toLowerCase().split(/\s+/).filter(Boolean),t=f.join(' ').toLowerCase();return w.every(x=>t.includes(x))};
@@ -187,7 +187,7 @@ async function datei(f){
   }catch(e){console.error(e);alert(e.message||'Die Datei ist nicht lesbar.');render()}
 }
 async function pdateien(fs){
-  const z={kunden:[],leistungen:[],projekte:[],dokumente:[]};
+  const z={kunden:[],leistungen:[],projekte:[],dokumente:[],berichte:[],chats:[]};
   for(const f of fs){try{if(f.size>25e6)throw new Error('Die Datei ist zu groß.');const p=B.paket(B.text(await f.arrayBuffer()));Object.keys(z).forEach(k=>z[k].push(...p[k]))}catch(e){alert(f.name+': '+(e.message||'nicht lesbar')+'\n\nEs wurde nichts gespeichert.');render();return}}
   paketStart(z,fs.length===1?fs[0].name:fs.length+' Dateien');
 }
@@ -221,24 +221,30 @@ const AUF=[
  ['leistungen','2. Leistungen und Material','Mit Verkaufs- und Einkaufspreis','Hole aus meinem plancraft-Konto alle eigenen Leistungen und Materialien aus den Stammdaten. Große Händlerkataloge (DATANORM) lass weg.\n\nAufbau: {"leistungen":[{"typ":"leistung oder material","nr":"","name":"Kurztext","text":"Beschreibung","einheit":"m²","preis":0.0,"ek":0.0,"gruppe":""}]}\n\npreis ist der Verkaufspreis pro Einheit, ek der Einkaufspreis.'],
  ['projekte','3. Projekte','Mit Kunde, Adresse, Räumen und Aufgaben','Hole aus meinem plancraft-Konto alle Projekte.\n\nAufbau: {"projekte":[{"nr":"Projektnummer","name":"","kunde":"Firma oder Vor- und Nachname","kundennr":"","strasse":"Baustellenadresse","plz":"","ort":"","status":"geplant, bestaetigt, inarbeit, beendet oder abgelehnt","raeume":[{"name":"Raum oder Abschnitt","aufgaben":["Arbeitsschritt mit Menge"]}]}]}\n\nraeume füllst du nur bei Projekten, die nicht beendet oder abgelehnt sind: Nimm die Auftragsbestätigung oder sonst das neueste Angebot. Die Abschnitte werden zu raeume, die Positionen zu aufgaben. Schreib dort auf keinen Fall Preise hinein, das sehen auch die Mitarbeiter.'],
  ['angebote','4. Angebote','Mit allen Positionen und Preisen','Hole aus meinem plancraft-Konto alle Angebote und Auftragsbestätigungen mit allen Positionen.\n\nAufbau: {"dokumente":[{"art":"angebot oder auftrag","nr":"","datum":"JJJJ-MM-TT","name":"Titel","kunde":"","projekt":"Projektname","status":"","netto":0.0,"brutto":0.0,"positionen":[{"nr":"1.1","titel":"Abschnitt","name":"Kurztext","text":"Beschreibung","menge":0.0,"einheit":"m²","preis":0.0,"summe":0.0}]}]}\n\nHöchstens 20 Dokumente pro Datei. Die neuesten zuerst.'],
- ['rechnungen','5. Rechnungen','Als Liste zum Nachschlagen','Hole aus meinem plancraft-Konto alle fertigen Rechnungen, auch Abschlags-, Schluss- und Stornorechnungen, ohne Entwürfe.\n\nAufbau: {"dokumente":[{"art":"rechnung, abschlag, schluss oder storno","nr":"","datum":"JJJJ-MM-TT","name":"Titel","kunde":"","projekt":"Projektname","status":"","netto":0.0,"brutto":0.0,"positionen":[]}]}']];
+ ['rechnungen','5. Rechnungen','Als Liste zum Nachschlagen','Hole aus meinem plancraft-Konto alle fertigen Rechnungen, auch Abschlags-, Schluss- und Stornorechnungen, ohne Entwürfe.\n\nAufbau: {"dokumente":[{"art":"rechnung, abschlag, schluss oder storno","nr":"","datum":"JJJJ-MM-TT","name":"Titel","kunde":"","projekt":"Projektname","status":"","netto":0.0,"brutto":0.0,"positionen":[]}]}'],
+ ['berichte','6. Berichte','Bautagesberichte, Regieberichte, Abnahmen','Hole aus meinem plancraft-Konto alle Berichte aller Projekte, zum Beispiel Bautagesberichte, Regieberichte und Abnahmen.\n\nAufbau: {"berichte":[{"projektnr":"Projektnummer","projekt":"Projektname","art":"Bautagesbericht","nr":"","datum":"JJJJ-MM-TT","titel":"","autor":"","text":""}]}\n\nIn text kommt der vollständige Inhalt, nicht gekürzt: Arbeiten, Personal, Stunden, Material, Wetter, Mängel und Bemerkungen, mit Zeilenumbrüchen als \\n. Schreib dazu, ob Fotos oder eine Unterschrift am Bericht hängen. Höchstens 50 Berichte pro Datei.'],
+ ['chats','7. Chats','Nachrichten aus den Projekten','Hole aus meinem plancraft-Konto die Projektchats aller Projekte.\n\nAufbau: {"chats":[{"projektnr":"Projektnummer","projekt":"Projektname","nachrichten":[{"datum":"JJJJ-MM-TT","zeit":"HH:MM","name":"","text":""}]}]}\n\nÜbernimm die Nachrichten wörtlich und fasse nichts zusammen. Bei einem Bild oder einer Datei schreib [Foto] oder [Datei: Name] in text. Projekte ohne Nachrichten lass weg. Höchstens 500 Nachrichten pro Datei.']];
+const FOTO='Ich möchte testen, ob du Fotos aus plancraft herausgeben kannst. Ändere in plancraft nichts.\n\n1. Suche ein Projekt, in dem Fotos liegen, und nimm nur dieses eine.\n2. Versuche, mir drei Fotos daraus als Bilddateien zum Herunterladen zu geben, in Originalgröße.\n3. Geht das nicht, sag mir genau, was du siehst: nur Dateinamen, einen Link oder das Bild selbst. Erfinde keine Bilder und zeichne nichts nach.\n\nSchreib am Ende kurz: Fotos herunterladen geht ja oder nein, wie viele Fotos in dem Projekt liegen und woran es gegebenenfalls scheitert.';
 function claudeS(){
   return top('Mit Claude kopieren','Aus Plancraft ins Büro')+`<main><div class='card'><h3>So geht es</h3><ol class='steps'><li>In Claude muss Plancraft verbunden sein.</li><li>Tippe unten auf „Kopieren“ und füge den Auftrag in Claude ein. Am besten für jeden Auftrag einen neuen Chat.</li><li>Lade die Dateien herunter, die Claude erstellt.</li><li>Wähle sie hier aus. Vor dem Speichern kommt eine Vorschau.</li></ol></div>
-  <div class='sec'><span>Aufträge für Claude</span></div><div class='liste'>${AUF.map(a=>`<div class='kl'><span><b>${a[1]}</b><small>${a[2]}</small></span><button class='btn' data-a='auftrag' data-id='${a[0]}' aria-label='Auftrag ${a[1]} kopieren'>Kopieren</button></div>`).join('')}</div><p class='mut' style='margin-bottom:12px'>Bitte in dieser Reihenfolge. Dann finden die Projekte gleich ihren Kunden.</p>
+  <div class='sec'><span>Aufträge für Claude</span></div><div class='liste'>${AUF.map(a=>`<div class='kl'><span><b>${a[1]}</b><small>${a[2]}</small></span><button class='btn' data-a='auftrag' data-id='${a[0]}' aria-label='Auftrag ${a[1]} kopieren'>Kopieren</button></div>`).join('')}</div><p class='mut' style='margin-bottom:12px'>Bitte in dieser Reihenfolge. Dann finden die Projekte gleich ihren Kunden und die Berichte und Chats ihr Projekt.</p>
+  <div class='card'><h3>Fotos: bitte einmal ausprobieren</h3><p class='mut'>Ob Claude Fotos aus Plancraft herausgeben kann, wissen wir noch nicht. Dieser Auftrag testet es mit drei Fotos aus einem Projekt.</p><button class='btn voll' data-a='fotoTest'>Foto-Test kopieren</button><p class='mut' style='margin-top:10px'><b>Klappt es:</b> Öffne ein Foto und prüfe, ob es scharf ist. In der App fügst du es im Projekt unter „Fotos“ ein. <b>Klappt es nicht:</b> Lade wichtige Fotos direkt in Plancraft herunter. Gib in beiden Fällen kurz weiter, was Claude geantwortet hat.</p></div>
   <div class='card'><h3>Antwort von Claude einfügen</h3><label for='pdatei'>Dateien wählen, auch mehrere</label><input type='file' id='pdatei' multiple><label for='ptext'>Oder den Text hier einfügen</label><textarea id='ptext' placeholder='{ … }'></textarea><button class='btn p voll' data-a='ptextGo'>Text prüfen</button></div></main>`;
 }
 async function kopiere(t){try{await navigator.clipboard.writeText(t);return true}catch(e){const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(x){}a.remove();return ok}}
 /* Aus einer Datei oder einem Angebot: erst Vorschau, dann speichern. */
 function paketStart(p,datei){
   if(!da.projekte||!da.kunden||!da.leistungen||!da.angebote){alert('Bitte kurz warten, bis die vorhandenen Daten geladen sind.');return}
-  const x={kunden:[],leistungen:[],projekte:[],dokumente:[],...p},weg=new Set(),da2=new Set();
+  const x={kunden:[],leistungen:[],projekte:[],dokumente:[],berichte:[],chats:[],...p},weg=new Set(),da2=new Set();
   /* gleiche Projekte aus mehreren Dateien nur einmal */
   x.projekte=x.projekte.filter(q=>{const k=B.norm(q.nr)+'|'+B.norm(q.name)+'|'+B.norm(q.adresse);if(da2.has(k))return false;da2.add(k);return true});
   /* Sichere Treffer zuerst vergeben, danach die Vorschläge. */
   const w=x.projekte.map(()=>null);
   [true,false].forEach(si=>x.projekte.forEach((q,i)=>{if(w[i])return;const t=B.treffer(q,P.filter(z=>!weg.has(z.id)));if(t&&t.sicher===si){w[i]={z:t.p.id,pruef:!si};weg.add(t.p.id)}}));
   x.projekte.forEach((q,i)=>{if(!w[i])w[i]={z:['beendet','abgelehnt'].includes(q.status)?'weg':'neu'}});
-  IM={paket:x,wahl:w,datei:String(datei||'')};if(V.s!=='import')geh('import');else{render();scrollTo(0,0)}
+  /* Berichte und Chats nach Projekt bündeln; das Ziel ist immer ein Projekt aus unserer App. */
+  const gm={},alt=[];[...x.berichte,...x.chats].forEach(q=>{const k=B.norm(q.projektnr)+'|'+B.norm(q.projekt);let g=gm[k];if(!g){const t=B.treffer({nr:q.projektnr,name:q.projekt,adresse:''},P);g=gm[k]={name:q.projekt||q.projektnr||'Ohne Projekt',b:[],n:[],z:t?t.p.id:'weg',pruef:!!t&&!t.sicher,fehlt:!t};alt.push(g)}if(q.d)g.b.push(q.d);else g.n.push(...q.n)});
+  IM={paket:x,wahl:w,alt,datei:String(datei||'')};if(V.s!=='import')geh('import');else{render();scrollTo(0,0)}
 }
 const dkey=x=>[(x.art||'angebot')+'|'+(x.nr?'n'+B.norm(x.nr):'a'+B.norm(x.name)+'|'+B.norm(x.kunde)+'|'+(x.datum||''))];
 function paketPlan(){
@@ -257,6 +263,7 @@ function paketS(){
   return top('Vorschau',esc(IM.datei))+`<main>${teile?`<div class='card'><h3>Das kommt ins Büro</h3>${teile}${p.d.gross.length?`<p class='mut hinw'>Zu groß und deshalb ausgelassen: ${p.d.gross.map(esc).join(', ')}</p>`:''}</div>`:''}
   ${x.projekte.length?`<div class='card'><h3>Projekte (${x.projekte.length})</h3><p class='mut' id='pzahl'>${pzahl()}</p><p class='mut' style='margin-top:6px'>„Ergänzen“ füllt nur leere Angaben: Kunde und Adresse, dazu Räume, wenn noch keine da sind. Name und Status bleiben.</p>${n(q=>q.pruef)?`<p class='hinw mut' style='margin-top:8px'>Bei ${n(q=>q.pruef)} ist der Name etwas anders. Bitte prüfe, ob das richtige Projekt gewählt ist.</p>`:''}<div class='g2' style='margin-top:10px'><button class='btn' data-a='pAlle' data-w='neu'>Laufende anlegen</button><button class='btn' data-a='pAlle' data-w='alle'>Auch beendete</button></div>
   ${x.projekte.map((q,i)=>`<div class='pos'><b>${esc(q.name)}</b><div class='mut'>${esc([PST[q.status],q.kunde,q.adresse,q.raeume.length?q.raeume.length+(q.raeume.length===1?' Raum':' Räume'):''].filter(Boolean).join(' · '))}</div>${w[i].pruef?`<div class='mut rot' style='font-weight:700'>Bitte prüfen</div>`:''}<select data-pw='${i}' aria-label='Was passiert mit ${esc(q.name)}' style='margin-top:6px'><option value='neu' ${w[i].z==='neu'?'selected':''}>Neu anlegen</option><option value='weg' ${w[i].z==='weg'?'selected':''}>Nicht übernehmen</option>${opt.map(o=>`<option value='${esc(o.id)}' ${w[i].z===o.id?'selected':''}>Ergänzen: ${esc(o.name)}</option>`).join('')}</select></div>`).join('')}</div>`:''}
+  ${IM.alt.length?`<div class='card'><h3>Berichte und Chats</h3><p class='mut'>Sie kommen in das gewählte Projekt, dort im Menü unter „Aus Plancraft“. Sehen können sie nur Admins.</p>${IM.alt.some(g=>g.fehlt)?`<p class='hinw mut' style='margin-top:8px'>Bei ${IM.alt.filter(g=>g.fehlt).length} gibt es in der App kein passendes Projekt. Lies zuerst die Projekte ein oder wähle selbst eins.</p>`:''}${IM.alt.map((g,i)=>`<div class='pos'><b>${esc(g.name)}</b><div class='mut'>${[g.b.length?g.b.length+(g.b.length===1?' Bericht':' Berichte'):'',g.n.length?g.n.length+(g.n.length===1?' Nachricht':' Nachrichten'):''].filter(Boolean).join(' · ')}</div>${g.pruef?`<div class='mut rot' style='font-weight:700'>Bitte prüfen</div>`:''}<select data-ga='${i}' aria-label='Projekt für ${esc(g.name)}' style='margin-top:6px'><option value='weg'>Nicht übernehmen</option>${opt.map(o=>`<option value='${esc(o.id)}' ${g.z===o.id?'selected':''}>In: ${esc(o.name)}</option>`).join('')}</select></div>`).join('')}</div>`:''}
   <button class='btn p voll' data-a='paketGo'>Jetzt einfügen</button><button class='btn voll' data-a='impAbbruch'>Abbrechen</button></main>`;
 }
 const pzahl=()=>{const w=IM.wahl,a=w.filter(q=>q.z==='neu').length,b=w.filter(q=>q.z==='weg').length;return a+' neu anlegen, '+(w.length-a-b)+' vorhandene ergänzen, '+b+' nicht übernehmen'};
@@ -279,12 +286,42 @@ async function paketGo(){
     let r=false;if(q.raeume.length&&(await getDocs(collection(db,'projects',o.id,'rooms'))).empty){raum(o.id,q.raeume);r=true}
     if(Object.keys(u).length){ops.push(b=>b.update(doc(db,'projects',o.id),u));r=true}if(r)erg++;else gl++}
   if(x.projekte.length)txt.push('Projekte: '+neu+' neu, '+erg+' ergänzt, '+gl+' unverändert, '+w.filter(q=>q.z==='weg').length+' nicht übernommen');
+  const az=await altOps(ops,t);if(az)txt.push(az);
   if(!ops.length){alert('Es gibt nichts Neues einzufügen.');return}
   await schreiben(ops);const c=p.k.neu.length+p.k.anders.length?'kunden':p.l.neu.length+p.l.anders.length?'leistungen':p.d.neu.length+p.d.anders.length?'angebote':'projekte';
   IM={ziel:neu+erg?'projekte':c,fertig:txt.join('\n')};render();scrollTo(0,0);
 }
+/* Alte Berichte: ein Dokument je Bericht. Alte Chats: ein Dokument je Monat, neue Nachrichten werden einsortiert. */
+async function altOps(ops,t){
+  const l=IM.alt.filter(g=>g.z!=='weg');if(!IM.alt.length)return '';let nb=0,nn=0,da=0;
+  const jeP={};l.forEach(g=>{const q=jeP[g.z]=jeP[g.z]||{b:[],n:[]};q.b.push(...g.b);q.n.push(...g.n)});
+  for(const pid of Object.keys(jeP)){
+    const alt=new Map((await getDocs(collection(db,'projects',pid,'plancraft'))).docs.map(d=>[d.id,d.data()])),neu=new Set();
+    jeP[pid].b.forEach(d=>{const id=B.bid(d);if(alt.has(id)||neu.has(id)){da++;return}neu.add(id);nb++;ops.push(b=>b.set(doc(db,'projects',pid,'plancraft',id),{...d,imp:t}))});
+    const mon={};jeP[pid].n.forEach(m=>{const k='c'+(m.d?m.d.slice(0,7).replace('-',''):'ohne');(mon[k]=mon[k]||[]).push(m)});
+    Object.keys(mon).forEach(k=>{const vor=(alt.get(k)||{}).n||[],s=new Set(vor.map(B.mkey)),dazu=mon[k].filter(m=>{const q=B.mkey(m);if(s.has(q)){da++;return false}s.add(q);return true});if(!dazu.length)return;
+      const n=[...vor,...dazu].map((m,i)=>[m,i]).sort((a,b)=>(a[0].d+a[0].z).localeCompare(b[0].d+b[0].z)||a[1]-b[1]).map(q=>q[0]);
+      if(new Blob([JSON.stringify(n)]).size>9e5)throw new Error('In einem Monat stehen zu viele Nachrichten für „'+((P.find(q=>q.id===pid)||{}).name||'')+'“. Es wurde nichts gespeichert.');
+      nn+=dazu.length;ops.push(b=>b.set(doc(db,'projects',pid,'plancraft',k),{k:'chat',monat:k.slice(1),n,imp:t}))});
+  }
+  return 'Berichte: '+nb+' neu. Nachrichten: '+nn+' neu. '+da+' schon da.'+(IM.alt.length-l.length?' '+(IM.alt.length-l.length)+' Projekte nicht übernommen.':'');
+}
+/* Ansicht im Projekt: nur lesen. */
+let ALT={pid:'',l:null,err:''};
+async function altLaden(pid){ALT={pid,l:null,err:''};try{const s=await getDocs(collection(db,'projects',pid,'plancraft'));if(ALT.pid===pid)ALT.l=s.docs.map(d=>({...d.data(),id:d.id}))}catch(e){console.error(e);if(ALT.pid===pid)ALT.err=e.code==='permission-denied'?'In Firebase fehlt noch die neue Regel. Füge sie ein und öffne diese Seite neu.':'Konnte nicht geladen werden. Bitte Verbindung prüfen.'}if(V.s==='alt')render()}
+function altS(){
+  const p=P.find(q=>q.id===V.id),kopf=top('Aus Plancraft',p?esc(p.name):'');
+  if(!da.projekte)return kopf+leer('Wird geladen …','');if(!p)return top('Aus Plancraft')+leer('Projekt nicht gefunden','Es wurde vielleicht gelöscht.');
+  if(ALT.pid!==V.id)altLaden(V.id);if(ALT.err)return kopf+`<main><div class='card hinw'><p>${esc(ALT.err)}</p></div></main>`;if(!ALT.l)return kopf+leer('Wird geladen …','');
+  const be=ALT.l.filter(x=>x.k==='bericht').sort((a,b)=>String(b.datum).localeCompare(String(a.datum))),ch=ALT.l.filter(x=>x.k==='chat').sort((a,b)=>String(b.monat).localeCompare(String(a.monat))),n=ch.reduce((a,x)=>a+x.n.length,0),t=V.t||(be.length||!n?'b':'c');
+  if(!be.length&&!n)return kopf+`<main>${leer('Noch nichts da','Berichte und Chats holst du im Büro über „Mit Claude aus Plancraft kopieren“.')}<button class='btn voll' data-a='claude'>${ic('imp',18)} Zum Kopieren</button></main>`;
+  const mn=m=>/^\d{6}$/.test(m)?new Date(+m.slice(0,4),+m.slice(4)-1,1).toLocaleDateString('de-DE',{month:'long',year:'numeric'}):'Ohne Datum';
+  return kopf+`<main><p class='mut' style='margin-bottom:8px'>Alte Daten zum Nachlesen, nur für Admins sichtbar.</p><div class='chips' style='margin-bottom:12px'><button class='chip ${t==='b'?'on':''}' data-a='altTab' data-t='b'>Berichte (${be.length})</button><button class='chip ${t==='c'?'on':''}' data-a='altTab' data-t='c'>Chat (${n})</button></div>
+  ${t==='b'?(be.length?be.map(x=>`<div class='card'><details><summary style='color:var(--text)'>${esc([x.art,x.nr].filter(Boolean).join(' '))}<div class='mut' style='font-weight:400'>${esc([dat(x.datum),x.titel,x.autor].filter(Boolean).join(' · '))}</div></summary><div style='white-space:pre-wrap;margin-top:10px;overflow-wrap:anywhere'>${esc(x.text)||'Kein Text'}</div></details></div>`).join(''):leer('Keine Berichte','')):(n?ch.map((x,i)=>`<div class='card'><details ${i?'':'open'}><summary>${mn(x.monat)} (${x.n.length})</summary>${x.n.map((m,j)=>`${!j||x.n[j-1].d!==m.d?`<div class='dh'><span>${dat(m.d)}</span></div>`:''}<div class='pos'><b>${esc(m.n||'Unbekannt')}</b> <span class='mut'>${esc(m.z)}</span><div style='white-space:pre-wrap;overflow-wrap:anywhere'>${esc(m.t)}</div></div>`).join('')}</details></div>`).join(''):leer('Keine Nachrichten',''))}
+  <button class='btn voll rot' data-a='altWeg'>Alte Daten aus diesem Projekt löschen</button></main>`;
+}
 /* Import von Projekten zurücknehmen: nur unberührte Projekte, alles andere bleibt stehen. */
-const PSUB=['zeiten','berichte','fotos','chat','rundgang','aufmass','verlauf'];
+const PSUB=['zeiten','berichte','fotos','chat','rundgang','aufmass','verlauf','plancraft'];
 async function projWeg(imp){
   const l=P.filter(q=>String(q.imp)===imp);if(!confirm(l.length+' neu angelegte Projekte aus diesem Import löschen?\n\nProjekte, in denen schon etwas eingetragen wurde, bleiben stehen.'))return;
   if(!navigator.onLine)throw new Error('Dafür brauchst du Internet.');
@@ -295,7 +332,9 @@ async function projWeg(imp){
   alert(weg+' Projekte gelöscht.'+(bleibt.length?'\n\nBleiben stehen, weil schon etwas eingetragen ist: '+bleibt.slice(0,10).join(', ')+(bleibt.length>10?' …':''):''));render();
 }
 const wert=id=>$('f_'+id).value.trim();
-const A={back:zurueck,kunden:()=>geh('kunden'),leistungen:()=>geh('leistungen'),angebote:()=>geh('angebote'),import:()=>{IM=null;geh('import',{z:V.s==='leistungen'?'leistungen':V.s==='angebote'?'gaeb':'kunden'})},
+const A={back:zurueck,fotoTest:async()=>toast(await kopiere(FOTO)?'Foto-Test kopiert. Jetzt in Claude einfügen.':'Kopieren hat nicht geklappt'),altTab:el=>{V={...V,t:el.dataset.t};history.replaceState(V,'');render()},
+ altWeg:()=>einmal(async()=>{const l=ALT.l||[],pid=ALT.pid;if(!confirm('Alle alten Berichte und Chats aus Plancraft in diesem Projekt löschen?\n\nEure eigenen Berichte und Chats in der App bleiben.'))return;await schreiben(l.map(x=>b=>b.delete(doc(db,'projects',pid,'plancraft',x.id))));toast('Gelöscht');altLaden(pid)}),
+ kunden:()=>geh('kunden'),leistungen:()=>geh('leistungen'),angebote:()=>geh('angebote'),import:()=>{IM=null;geh('import',{z:V.s==='leistungen'?'leistungen':V.s==='angebote'?'gaeb':'kunden'})},
  kunde:el=>geh('kunde',{id:el.dataset.id}),kundeNeu:()=>geh('kunde'),leistung:el=>geh('leistung',{id:el.dataset.id}),leistungNeu:()=>geh('leistung'),angebot:el=>geh('angebot',{id:el.dataset.id}),
  impNeu:()=>{IM=null;render();scrollTo(0,0)},impGo:()=>einmal(impGo),gaebGo:()=>einmal(gaebGo),
  claude:()=>{IM=null;geh('claude')},app:()=>{location.href='index.html'},impAbbruch:()=>history.back(),paketGo:()=>einmal(paketGo),
@@ -307,16 +346,16 @@ const A={back:zurueck,kunden:()=>geh('kunden'),leistungen:()=>geh('leistungen'),
  kundeSave:()=>einmal(async()=>{const x={art:wert('art'),notiz:wert('notiz')};KFELD.forEach(f=>x[f]=wert(f));if(!B.kname(x)){alert('Bitte eine Firma oder einen Namen eintragen.');return}if(x.email&&!/^\S+@\S+\.\S+$/.test(x.email)){alert('Die E-Mail-Adresse stimmt nicht.');return}await sichern('kunden',x)}),
  leistungSave:()=>einmal(async()=>{const x={typ:wert('typ'),text:wert('text')};['name','einheit','nr','gruppe'].forEach(f=>x[f]=wert(f));if(!x.name){alert('Bitte eine Bezeichnung eintragen.');return}for(const[f,k]of[['preis','preisCt'],['ek','ekCt']]){const v=wert(f);x[k]=v?B.cent(v):null;if(v&&(x[k]==null||x[k]<0)){alert('Bitte den Preis prüfen, zum Beispiel 12,50.');return}}await sichern('leistungen',x)}),
  del:el=>einmal(async()=>{const c=el.dataset.c,x=D[c].find(q=>q.id===V.id);if(!x||!confirm('„'+(c==='kunden'?B.kname(x):x.name)+'“ löschen?\n\nDas lässt sich nicht rückgängig machen.'))return;const ok=await warte(deleteDoc(doc(db,c,x.id)));toast('Gelöscht'+(ok?'':SPAETER));history.back()}),
- sichern:()=>{if(['kunden','leistungen','angebote'].some(c=>!da[c])){alert('Bitte kurz warten, die Daten laden noch.');return}const d=new Date(),n=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),u=URL.createObjectURL(new Blob([JSON.stringify({app:'Baustellenplaner Büro',stand:d.toISOString(),...D},null,1)],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='Buero-Sicherung-'+n+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);toast('Sicherung erstellt. Bitte sicher aufbewahren, sie enthält Kundendaten.')}};
+ sichern:async()=>{if(['kunden','leistungen','angebote'].some(c=>!da[c])){alert('Bitte kurz warten, die Daten laden noch.');return}toast('Sicherung wird erstellt …');const berichteUndChats=[];try{const rs=await Promise.all(P.map(p=>getDocs(collection(db,'projects',p.id,'plancraft'))));rs.forEach((s,i)=>s.docs.forEach(q=>berichteUndChats.push({projekt:P[i].name,...q.data()})))}catch(e){console.error(e);if(!confirm('Alte Berichte und Chats konnten nicht gelesen werden. Ohne sie sichern?'))return}const d=new Date(),n=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),u=URL.createObjectURL(new Blob([JSON.stringify({app:'Baustellenplaner Büro',stand:d.toISOString(),...D,berichteUndChats},null,1)],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='Buero-Sicherung-'+n+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);toast('Sicherung erstellt. Bitte sicher aufbewahren, sie enthält Kundendaten.')}};
 async function sichern(c,x){const d={...x,imp:0,am:Date.now()},ok=await warte(V.id?updateDoc(doc(db,c,V.id),d):setDoc(doc(collection(db,c)),d));toast('Gespeichert'+(ok?'':SPAETER));history.back()}
 document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(el&&A[el.dataset.a])A[el.dataset.a](el)});
 document.addEventListener('input',e=>{if(e.target.id==='such'){Q=e.target.value;$('liste').innerHTML=listeHtml()}});
-document.addEventListener('change',e=>{const t=e.target;if(t.id==='datei'&&t.files[0])datei(t.files[0]);else if(t.id==='pdatei'&&t.files.length)pdateien([...t.files]);else if(t.dataset.pw){IM.wahl[+t.dataset.pw]={z:t.value};$('pzahl').textContent=pzahl()}else if(t.dataset.map||t.dataset.art){if(t.dataset.art)IM.typ=t.value;else IM.map[t.dataset.map]=+t.value;const y=scrollY;render();scrollTo(0,y)}});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='datei'&&t.files[0])datei(t.files[0]);else if(t.id==='pdatei'&&t.files.length)pdateien([...t.files]);else if(t.dataset.ga){IM.alt[+t.dataset.ga].z=t.value}else if(t.dataset.pw){IM.wahl[+t.dataset.pw]={z:t.value};$('pzahl').textContent=pzahl()}else if(t.dataset.map||t.dataset.art){if(t.dataset.art)IM.typ=t.value;else IM.map[t.dataset.map]=+t.value;const y=scrollY;render();scrollTo(0,y)}});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme);applyTheme();history.replaceState(V,'');render();
 function laden(){
   if(!admin()){unsub.forEach(f=>f());unsub=[];D={kunden:[],leistungen:[],angebote:[]};P=[];da={user:1};return}
   if(unsub.length)return;
-  unsub.push(onSnapshot(collection(db,'projects'),s=>{P=s.docs.map(d=>({...d.data(),id:d.id}));da.projekte=true;if(V.s==='import'&&!IM)render()},fail));
+  unsub.push(onSnapshot(collection(db,'projects'),s=>{P=s.docs.map(d=>({...d.data(),id:d.id}));da.projekte=true;if((V.s==='import'&&!IM)||V.s==='alt')render()},fail));
   Object.keys(COL).forEach(c=>unsub.push(onSnapshot(collection(db,c),s=>{D[c]=s.docs.map(d=>({...d.data(),id:d.id}));da[c]=true;
     /* Offene Formulare nicht neu zeichnen, sonst gehen Eingaben verloren. */
     if(V.s==='start'||(V.s==='import'&&!IM))render();else if($('liste'))$('liste').innerHTML=listeHtml();else if(V.id&&!$('f_name')&&!$('f_nachname'))render()},e=>{console.error(e);if(e.code==='permission-denied'){gesperrt=true;render()}else fail(e)})));
