@@ -325,3 +325,14 @@ select.t.fotofilterroom{width:auto;flex:1 1 150px;min-width:140px;max-width:260p
 textarea.t.fotokomm{height:auto;min-height:64px;resize:vertical;margin-bottom:8px}
 .fotokom{display:block;font-size:.8rem;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fotokomtxt{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0;padding:10px 12px;border:1px solid var(--line);border-radius:8px}
+
+/* Kollegen auswählen (Zeiterfassung) */
+.kolbtn{width:100%;min-height:52px;display:flex;align-items:center;justify-content:center;gap:8px;margin-top:8px}
+.mb.kolm{display:flex;flex-direction:column;max-height:min(86vh,720px);max-height:min(86dvh,720px)}
+.kolm h3{margin:0 0 4px}
+.koll{overflow-y:auto;overscroll-behavior:contain;flex:1;min-height:0}
+.koll .lbl{margin:12px 0 4px}
+.kolz{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:8px 4px;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);color:var(--text)}
+.kolk{flex:none;width:28px;height:28px;border:2px solid var(--ctl);border-radius:6px;display:flex;align-items:center;justify-content:center;color:transparent}
+.kolz[aria-checked=true] .kolk{background:var(--pri);border-color:var(--pri);color:#fff}
+.koln{min-width:0}.koln b{display:block;overflow-wrap:anywhere}.koln small{display:block;color:var(--muted);font-size:.82rem}

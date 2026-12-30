@@ -87,7 +87,7 @@ function applyTheme(){const v=lg('theme')||'auto';const dark=v==='dark'||(v==='a
 let me=null,authReady=false,myUser=null,settings={},projects=[],rowsZ=[],rowsB=[],rowsF=[],rowsR=[],projMode=null,allDenied=null,deniedRole=null,msg='',subKey='',zaKey='';
 const ZA={orte:[],vor:[],err:'',edits:{},mergeSel:{},form:{name:'',typ:'baustelle',radius:'150',lat:'',lng:'',proj:''}}; const PT={eins:[],leute:[],loaded:false,err:''};
 const unsub={};
-const HASH0=(location.hash||'').replace('#','');const QP=new URLSearchParams(location.search);let pendingForm=['regie','abnahme','bedenken'].includes(HASH0)?HASH0:'';const S={kol:new Set(),kolAlle:false,zf:{},monat:'',tab:['bericht','fotos','archiv','zeit'].includes(HASH0)?HASH0:(pendingForm?'bericht':'zeit'),form:null,edit:null,modal:null,lbId:null,filter:'Alle',pick:null,pickCat:null,proj:QP.get('proj')||lg('berichtProj')||'',ptDate:''};if(QP.get('proj'))ls('berichtProj',S.proj);
+const HASH0=(location.hash||'').replace('#','');const QP=new URLSearchParams(location.search);let pendingForm=['regie','abnahme','bedenken'].includes(HASH0)?HASH0:'';const S={kol:new Set(),zf:{},monat:'',tab:['bericht','fotos','archiv','zeit'].includes(HASH0)?HASH0:(pendingForm?'bericht':'zeit'),form:null,edit:null,modal:null,lbId:null,filter:'Alle',pick:null,pickCat:null,proj:QP.get('proj')||lg('berichtProj')||'',ptDate:''};if(QP.get('proj'))ls('berichtProj',S.proj);
 const realRole=()=>myUser?(myUser.role||'neu'):null;
 const previewRole=lg('previewRole')||'';
 const role=()=>realRole()==='admin'&&['mitarbeiter','azubi','sub'].includes(previewRole)?previewRole:realRole();
@@ -112,12 +112,21 @@ function kollegen(){const m=new Map();if(PT.leute.length)PT.leute.forEach(u=>{if
  m.delete(myUid());return[...m].map(([id,name])=>({id,name:String(name)})).sort((a,b)=>a.name.localeCompare(b.name,'de'))}
 const kolGruppe=ed=>ed?rowsZ.filter(z=>z.grp===ed.id&&z.uid!==ed.uid&&canZ(z)):[];
 const kolGleich=(a,b)=>a.date===b.date&&a.from===b.from&&a.to===b.to&&(+a.pause||0)===(+b.pause||0);
-function kolHtml(ed,date){if(!darfKol()||(ed&&ed.uid!==myUid()))return'';const alle=kollegen(),grp=kolGruppe(ed);if(!alle.length&&!grp.length)return'';
- grp.forEach(z=>{if(!alle.some(k=>k.id===z.uid))alle.push({id:z.uid,name:z.name||'?'})});
- const plan=new Set(PT.eins.filter(e=>!e.resId&&e.date===date&&e.projectId===S.proj).map(e=>e.uid)),vorn=k=>plan.has(k.id)||S.kol.has(k.id)||grp.some(z=>z.uid===k.id);
- const l=alle.filter(vorn).concat(alle.filter(k=>!vorn(k))),kurz=l.length>8&&!S.kolAlle,zeig=kurz?l.filter((k,i)=>vorn(k)||i<6):l;
- return `<div class='lbl' style='margin-top:14px'>${ed?'Gilt auch für':'Gleiche Zeit auch eintragen für'} (optional)</div><div class='chips'>${zeig.map(k=>`<button class='chip ${S.kol.has(k.id)?'on':''}' data-a='kolTog' data-id='${esc(k.id)}' aria-pressed='${S.kol.has(k.id)}'>${S.kol.has(k.id)?'✓ ':''}${esc(k.name)}</button>`).join('')}${zeig.length<l.length?`<button class='chip' data-a='kolAlle'>Alle anzeigen (${l.length})</button>`:''}</div>`
-  +(ed?`<div class='mut' style='margin-top:8px'>Mit Haken bekommt der Kollege dieselbe Zeit. Ohne Haken bleibt sein Eintrag, wie er ist.</div>`:S.kol.size?`<div class='mut' style='margin-top:8px'>Jeder bekommt einen eigenen Eintrag. Ihr könnt ihn beide jederzeit ändern oder löschen.</div>`:'')}
+/* Auswahl: zuerst alle, die auf dieser Baustelle eingeplant sind oder schon Zeiten gebucht haben, dann alle anderen. */
+function kolListe(ed,date){const l=kollegen().map(k=>({...k}));kolGruppe(ed).forEach(z=>{if(!l.some(k=>k.id===z.uid))l.push({id:z.uid,name:z.name||'?'})});
+ const plan=PT.eins.filter(e=>!e.resId&&e.uid&&e.projectId===S.proj);
+ l.forEach(k=>{const tag=plan.some(e=>e.uid===k.id&&e.date===date),geb=rowsZ.some(z=>z.uid===k.id),pl=plan.some(e=>e.uid===k.id);
+  k.rang=tag?0:geb?1:pl?2:3;k.info=[tag?(date===todayS()?'heute hier eingeplant':'an dem Tag hier eingeplant'):pl?'für die Baustelle eingeplant':'',geb?'hat hier schon Zeiten':''].filter(Boolean).join(' · ')});
+ return l.sort((a,b)=>a.rang-b.rang||a.name.localeCompare(b.name,'de'))}
+const kolEd=()=>S.edit?rowsZ.find(e=>e.id===S.edit):null;
+const kolDatum=()=>S.zf.mDate||(kolEd()||{}).date||todayS();
+function kolHtml(ed,date){if(!darfKol()||(ed&&ed.uid!==myUid()))return'';const l=kolListe(ed,date);if(!l.length)return'';const an=l.filter(k=>S.kol.has(k.id));
+ return `<div class='lbl' style='margin-top:14px'>${ed?'Gilt auch für':'Gleiche Zeit auch eintragen für'} (optional)</div><button class='btn kolbtn' data-a='kolAuf'>${ic('user',20)}<span>${an.length?an.length+(an.length===1?' Kollege':' Kollegen')+' ausgewählt':'Kollegen auswählen'}</span></button>${an.length?`<div class='chips'>${an.map(k=>`<button class='chip on' data-a='kolTog' data-id='${esc(k.id)}' aria-label='${esc(k.name)} entfernen'>${esc(k.name)} ✕</button>`).join('')}</div>`:''}`
+  +(ed?`<div class='mut' style='margin-top:8px'>Ausgewählte Kollegen bekommen dieselbe Zeit. Bei allen anderen bleibt der Eintrag, wie er ist.</div>`:an.length?`<div class='mut' style='margin-top:8px'>Jeder bekommt einen eigenen Eintrag. Ihr könnt ihn beide jederzeit ändern oder löschen.</div>`:'')}
+const kolFertig=()=>S.kol.size?`Fertig · ${S.kol.size} ausgewählt`:'Fertig';
+function kolModal(){const l=kolListe(kolEd(),kolDatum()),da=l.filter(k=>k.rang<3),rest=l.filter(k=>k.rang===3);
+ const z=k=>`<button class='kolz' data-a='kolTog' data-id='${esc(k.id)}' role='checkbox' aria-checked='${S.kol.has(k.id)}'><span class='kolk'>${ic('check',18)}</span><span class='koln'><b>${esc(k.name)}</b>${k.info?`<small>${esc(k.info)}</small>`:''}</span></button>`;
+ return `<div class='ov' data-a='closeModal'><div class='mb kolm' data-a='noop' role='dialog' aria-label='Kollegen auswählen'><h3>Wer war gleich lang da?</h3><div class='koll'>${da.length?`<div class='lbl'>Auf dieser Baustelle</div>${da.map(z).join('')}`:''}${rest.length?`<div class='lbl'>${da.length?'Alle anderen':'Alle Kollegen'}</div>${rest.map(z).join('')}`:''}</div><button class='btn p' id='kolOk' style='width:100%;padding:14px;margin-top:12px' data-a='closeModal'>${kolFertig()}</button></div></div>`}
 /* Hat der Kollege an dem Tag schon eine Zeit, die sich überschneidet? Geprüft werden dieses Projekt, seine Einsätze laut Plantafel und alle Projekte in Arbeit. */
 async function kolBelegt(uid,z,ohne){const bis=(a,b)=>tmin(b)<=tmin(a)?tmin(b)+1440:tmin(b);
  const pids=[...new Set([S.proj].concat(PT.eins.filter(e=>e.uid===uid&&e.date===z.date).map(e=>e.projectId),aktive().filter(p=>(p.status||'inarbeit')!=='geplant').map(p=>p.id)).filter(id=>projects.some(p=>p.id===id)))];
@@ -383,6 +392,7 @@ const repName=t=>t==='regie'?'Regiebericht':t==='abnahme'?'Abnahmeprotokoll':t==
 function archivHtml(){const l=rowsB.slice().sort((a,b)=>b.createdAt-a.createdAt);if(!l.length)return `<div class='empty'><span class='eico'>${ic('doc',30)}</span><b>Noch keine Berichte</b>Gespeicherte Regieberichte, Abnahmen und Bedenken erscheinen hier im Archiv.</div>`;
  return `<div class='sec'><span>Gespeicherte Berichte (${l.length})</span></div>`+l.map(r=>{const d=r.d;const sig=r.type==='bedenken'?!!d.sigA:(d.sigA&&d.sigB);const m=r.type==='abnahme'?(d.maengel||[]).length:0;return `<div class='card'><div class='rep'><span class='ico'>${ic(r.type==='regie'?'clock':r.type==='bedenken'?'shield':'check',20)}</span><div style='flex:1;min-width:0'><b>${repName(r.type)} · ${fmtD(d.date)}</b><div class='mut'>${esc(pn(S.proj))}${d.ag?' · '+esc(d.ag):''}${r.uid!==myUid()?' · von '+esc(r.name):''}</div><span class='tag2 ${sig?'ok':'w'}'>${sig?(r.type==='bedenken'?'Unterschrieben':'Beidseitig unterschrieben'):'Unterschrift fehlt'}</span>${r.type==='abnahme'?`<span class='tag2 ${m?'w':'ok'}'>${m?m+' Mängel':'ohne Mängel'}</span>`:''}</div></div><div class='acts'><button class='btn p' data-a='printRep' data-id='${esc(r.id)}'>${ic('print',18)} PDF / Drucken</button><button class='btn' data-a='shareRep' data-id='${esc(r.id)}'>${ic('share',18)} Teilen</button>${role()==='admin'?`<button class='btn' data-a='delRep' data-id='${esc(r.id)}'>${ic('trash',18)}</button>`:''}</div></div>`}).join('')}
 function modalHtml(){
+ if(S.modal==='kol')return kolModal();
  if(S.modal==='lb'){const p=rowsF.find(x=>x.id===S.lbId);if(!p)return '';return `<div class='ov' data-a='closeModal'><div class='mb lb' data-a='noop'><img id='lbImg' src='${imgSrc(p.thumb)||BLANK}' alt=''><div class='mut' style='margin-bottom:10px'>${esc(p.cat)}${p.room?' · '+esc(p.room):''} · ${fmtD(ymd(new Date(p.ts)))} ${hhmm(p.ts)} · ${esc(p.name)}</div>${p.text?`<div style='white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:10px'>${esc(p.text)}</div>`:''}<div class='rw'>${(p.uid===myUid()||role()==='admin')?`<button class='btn' style='flex:1' data-a='delPh' data-id='${esc(p.id)}'>${ic('trash',18)} Löschen</button>`:''}<button class='btn p' style='flex:1' data-a='closeModal'>Schließen</button></div></div></div>`}
  return ''}
 
@@ -515,7 +525,7 @@ let stashedDraft=null;const stashForm=()=>{if(S.form){stashedDraft=S.form;S.form
    kItems.push({zeitId:id,pid,date,from,to,typ:(old&&old.typ)||'baustelle',uid:u,name})}catch(e){console.error(e);kFehler=e}}));
  if(kFehler)alert(kFehler.code==='permission-denied'?'Deine Zeit ist gespeichert, die der Kollegen aber nicht: Das ist noch gesperrt. Ein Admin muss zuerst die neue Firestore-Regel einfügen (siehe „Was ist neu?“).':'Deine Zeit ist gespeichert, aber nicht bei allen Kollegen: '+(kFehler.code||kFehler.message));
  const kTxt=kItems.length?' – auch für '+kItems.map(k=>k.name).join(', '):'';
- S.zBusy=false;S.edit=null;S.zf={};S.kol=new Set();S.kolAlle=false;render();
+ S.zBusy=false;S.edit=null;S.zf={};S.kol=new Set();render();
  const sync=()=>ptSyncZeit([...kItems,{zeitId,pid,date,from,to,typ:(PT.eins.find(x=>x.zeitId===zeitId)||{}).typ||(old&&old.typ)||'baustelle',uid,name:(old&&old.name)||myName()}]);
  if(!ok||kSpaeter){toast('Eintrag gespeichert'+kTxt+SPAETER);p.then(sync).catch(e=>console.warn('Plantafel nicht angepasst',e));return}
  try{await sync();toast('Eintrag gespeichert'+kTxt+(kTxt?'':' – Plantafel angepasst'))}
@@ -536,7 +546,10 @@ let stashedDraft=null;const stashForm=()=>{if(S.form){stashedDraft=S.form;S.form
     if(first)S.edit=first.zeitId;render();window.scrollTo(0,300);
     toast(created+' Einsatz/Einsätze von der Plantafel übernommen'+(known?', '+known+' war(en) schon da – nichts doppelt':'')+' – Pause und Notiz kannst du nachbearbeiten')}
    catch(err){fail(err)}},
-  kolTog(a){const id=a.dataset.id;S.kol.has(id)?S.kol.delete(id):S.kol.add(id);render()},kolAlle(){S.kolAlle=true;render()},
+  kolAuf(){S.modal='kol';render()},
+   kolTog(a){const id=a.dataset.id,an=!S.kol.has(id);an?S.kol.add(id):S.kol.delete(id);if(S.modal!=='kol'){render();return}
+    /* In der Liste nur den Haken umschalten, damit sie beim Antippen nicht nach oben springt. */
+    a.setAttribute('aria-checked',an);const b=$('kolOk');if(b)b.textContent=kolFertig()},
    editEntry(a){S.edit=a.dataset.id;S.zf={};const ed=rowsZ.find(e=>e.id===S.edit);S.kol=new Set(ed&&ed.uid===myUid()?kolGruppe(ed).filter(z=>kolGleich(z,ed)).map(z=>z.uid):[]);render();window.scrollTo(0,300)},
  cancelEdit(){S.edit=null;S.zf={};S.kol=new Set();render()},
  async delEntry(a){const id=a.dataset.id,ez=rowsZ.find(e=>e.id===id),grp=ez&&ez.uid===myUid()?kolGruppe(ez):[];if(!confirm(ez&&ez.uid!==myUid()?'Eintrag von '+(ez.name||'Kollege')+' löschen?':'Eintrag löschen?'))return;
