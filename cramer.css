@@ -320,3 +320,8 @@ html[data-theme='dark'] .fchip.on{background:#14532d;color:#d1fae5;border-color:
 .fchips-scroll{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 auto;min-width:0;padding:2px 0}
 .fchip.sm{min-height:36px;padding:6px 11px;font-size:.85rem;white-space:nowrap;flex:none}
 select.t.fotofilterroom{width:auto;flex:1 1 150px;min-width:140px;max-width:260px;min-height:40px;padding:8px 10px;margin:0;font-size:.9rem;text-overflow:ellipsis}
+
+/* Kommentar zum Foto */
+textarea.t.fotokomm{height:auto;min-height:64px;resize:vertical;margin-bottom:8px}
+.fotokom{display:block;font-size:.8rem;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fotokomtxt{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0;padding:10px 12px;border:1px solid var(--line);border-radius:8px}

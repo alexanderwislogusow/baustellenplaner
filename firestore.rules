@@ -144,8 +144,10 @@ service cloud.firestore {
       match /fotos/{id} {
         allow read: if ownOrAll(pid);
         allow create: if ownCreate(pid);
-        // Sortieren (Vorher/Nachher/Mangel/Sonstiges) und Raum nachtragen.
-        allow update: if ownEdit() && changed().hasOnly(['cat', 'room'])
+        // Sortieren (Vorher/Nachher/Mangel/Sonstiges), Raum und Kommentar nachtragen.
+        allow update: if ownEdit() && changed().hasOnly(['cat', 'room', 'text'])
+          && request.resource.data.get('text', '') is string
+          && request.resource.data.get('text', '').size() <= 500
           && request.resource.data.get('cat', 'Sonstiges') in ['Vorher', 'Nachher', 'Mangel', 'Sonstiges'];
         allow delete: if ownEdit();
       }
