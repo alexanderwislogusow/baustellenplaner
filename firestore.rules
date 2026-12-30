@@ -41,6 +41,11 @@ service cloud.firestore {
       return signedIn() && (isAdmin() || (resource.data.uid == request.auth.uid && can('berichte')));
     }
 
+    // Zeit, die ich für einen Kollegen eingetragen habe.
+    function vonMir() {
+      return signedIn() && resource.data.get('vonUid', '') == request.auth.uid && can('berichte');
+    }
+
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow create: if signedIn() && request.auth.uid == uid
@@ -129,10 +134,20 @@ service cloud.firestore {
       }
 
       match /zeiten/{id} {
-        allow read: if ownOrAll(pid);
-        allow create: if ownCreate(pid);
-        allow update: if ownEdit() && request.resource.data.uid == resource.data.uid;
-        allow delete: if ownEdit();
+        allow read: if ownOrAll(pid) || (signedIn() && resource.data.get('vonUid', '') == request.auth.uid);
+        // Eigene Zeit, oder die gleiche Zeit für einen Kollegen: nur wer alle Zeiten sehen darf,
+        // nur für vorhandene Nutzer und immer mit dem eigenen Namen als Eintragender.
+        allow create: if (ownCreate(pid) && request.resource.data.get('vonUid', request.auth.uid) == request.auth.uid)
+          || (signedIn() && seesProject(pid) && can('berichte') && can('berichtealle')
+            && request.resource.data.uid is string
+            && request.resource.data.get('vonUid', '') == request.auth.uid
+            && exists(/databases/$(database)/documents/users/$(request.resource.data.uid)));
+        // Ändern und löschen: der Mitarbeiter selbst, wer die Zeit für ihn eingetragen hat, und Admins.
+        allow update: if (ownEdit() || vonMir())
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.get('vonUid', '') == resource.data.get('vonUid', '')
+          && (!('geUid' in changed()) || request.resource.data.geUid == request.auth.uid);
+        allow delete: if ownEdit() || vonMir();
       }
 
       match /berichte/{id} {
