@@ -290,7 +290,7 @@ async function paketGo(){
   const raum=(pid,rs)=>rs.forEach((r,i)=>{const tasks={};r.aufgaben.forEach((a,j)=>tasks['t'+String(j).padStart(3,'0')]={t:a.replace(/^[0-9]+[.)]\s+/,''),done:false,o:j});ops.push(b=>b.set(doc(collection(db,'projects',pid,'rooms')),{name:r.name,colorM2:'-',floorM2:'-',skirtingM:'-',order:i,tasks}))});
   let neu=0,erg=0,gl=0;
   for(let i=0;i<x.projekte.length;i++){const q=x.projekte[i],z=w[i].z;if(z==='weg')continue;const k=kfind(q),kn=q.kunde||(k?B.kname(k):''),adr=q.adresse||(k?[k.strasse,[k.plz,k.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '):'');
-    if(z==='neu'){const ref=doc(collection(db,'projects'));ops.push(b=>b.set(ref,{name:q.name,kundeName:kn,adresse:adr,materials:[],tools:[],status:q.status==='abgelehnt'?'beendet':q.status,createdAt:t+i,members:[me.uid],pcNr:q.nr,imp:t,impDatei:m.impDatei}));raum(ref.id,q.raeume);neu++;continue}
+    if(z==='neu'){const ref=doc(collection(db,'projects'));ops.push(b=>b.set(ref,{name:q.name,kundeName:kn,adresse:adr,materials:[],tools:[],status:q.status==='abgelehnt'?'beendet':q.status,createdAt:t+i,members:[me.uid],begrenzt:false,pcNr:q.nr,imp:t,impDatei:m.impDatei}));raum(ref.id,q.raeume);neu++;continue}
     const o=P.find(y=>y.id===z);if(!o)continue;const u={};if(!(o.kundeName||'').trim()&&kn)u.kundeName=kn;if(!(o.adresse||'').trim()&&adr)u.adresse=adr;if(!o.pcNr&&q.nr)u.pcNr=q.nr;
     let r=false;if(q.raeume.length&&(await getDocs(collection(db,'projects',o.id,'rooms'))).empty){raum(o.id,q.raeume);r=true}
     if(Object.keys(u).length){ops.push(b=>b.update(doc(db,'projects',o.id),u));r=true}if(r)erg++;else gl++}
