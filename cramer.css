@@ -347,3 +347,23 @@ textarea.t.fotokomm{height:auto;min-height:64px;resize:vertical;margin-bottom:8p
 #fbGross .fbrahmen{flex:1;min-height:0;overflow:auto;display:flex;padding:12px}
 #fbGross img{margin:auto;max-width:100%;max-height:100%;object-fit:contain}
 #fbGross .fbzu{flex:none;margin:0 12px 12px;min-height:52px;border-radius:8px;background:#fff;color:#1d1d1d;font-weight:800;font-size:1rem}
+/* Rollen und Rechte: Projekte zuweisen */
+#paSuche{width:100%;min-height:50px;margin:8px 0 10px;padding:0 14px;font-size:1rem;border:1.5px solid var(--ctl);border-radius:8px;background:var(--in);color:var(--text)}
+.paseg{margin:0 0 10px}.paseg button{flex:1 1 auto;min-height:46px;padding:0 6px;font-size:.86rem;white-space:nowrap}
+.paprojekte,.paliste{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card)}
+.papj+.papj,.pawahl+.pawahl{border-top:1px solid var(--line)}
+.pazeile{display:flex;align-items:center;gap:10px;width:100%;min-height:60px;padding:10px 12px;text-align:left;color:inherit}
+.pazeile:after{content:'';flex:none;width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);margin:-4px 4px 0 2px}
+.pazeile[aria-expanded=true]:after{transform:rotate(-135deg);margin-top:4px}
+.paname{flex:1;min-width:0}.paname b,.paname small{display:block;overflow-wrap:anywhere}.paname small{color:var(--muted);font-size:.84rem;margin-top:2px}
+.pabadge{flex:none;font-size:.82rem;font-weight:700;border-radius:6px;padding:5px 9px;background:var(--ok2);color:var(--ok)}.pabadge.eng{background:var(--warn2);color:var(--warn)}
+.padetail{padding:12px;background:var(--bg);border-top:1px solid var(--line)}
+.pastand{padding:10px 12px;border-radius:8px;margin-bottom:10px;font-size:.92rem;font-weight:700;background:var(--ok2);color:var(--ok)}.pastand.eng{background:var(--warn2);color:var(--warn)}
+.pawahl{display:flex;align-items:center;gap:12px;min-height:50px;padding:6px 12px;cursor:pointer}.pawahl input{flex:none;width:24px;height:24px;margin:0}.pawahl b{flex:1;min-width:0;overflow-wrap:anywhere}.pawahl span{color:var(--muted);font-size:.84rem}
+.pagrp{font-weight:700;font-size:.9rem;margin:14px 0 6px}
+.pafrei{width:100%;justify-content:center;text-align:center;margin-top:12px;min-height:48px}
+/* Zahl ungelesener Feedback-Meldungen */
+.fbzahl{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;box-sizing:border-box;border-radius:999px;background:#c61a1a;color:#fff;font-size:.75rem;font-weight:800;line-height:1;margin-left:8px;flex:none}.fbzahl[hidden]{display:none}
+.nav button{position:relative}.nav .fbzahl{position:absolute;top:5px;left:calc(50% + 5px);margin:0;border:2px solid var(--navbg);height:22px;min-width:22px}
+.side .fbzahl{margin-left:auto}
+.fbneutag{background:#c61a1a;color:#fff;border-radius:6px;padding:3px 8px;font-size:.78rem;font-weight:800}
