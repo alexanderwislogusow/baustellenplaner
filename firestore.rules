@@ -79,17 +79,37 @@ service cloud.firestore {
       allow read: if signedIn() && (isAdmin() || resource.data.uid == request.auth.uid);
       allow create: if signedIn() && role() != 'neu'
         && request.resource.data.uid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['uid', 'name', 'role', 'typ', 'text', 'ts', 'status', 'version'])
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'role', 'typ', 'text', 'ts', 'status', 'version', 'bilder'])
         && request.resource.data.typ in ['fehler', 'wunsch']
         && request.resource.data.status == 'offen'
         && request.resource.data.text is string
         && request.resource.data.text.size() > 0
         && request.resource.data.text.size() <= 2000
-        && request.resource.data.ts is number;
+        && request.resource.data.ts is number
+        // Bis zu 3 kleine Vorschaubilder.
+        && (!('bilder' in request.resource.data)
+          || (request.resource.data.bilder is list
+            && request.resource.data.bilder.size() <= 3
+            && request.resource.data.bilder.join('').size() <= 300000));
       allow update: if isAdmin()
         && changed().hasOnly(['status', 'doneBy', 'doneAt'])
         && request.resource.data.status in ['offen', 'erledigt'];
       allow delete: if isAdmin();
+
+      // Große Bilder zur Meldung: nur zusammen mit der eigenen neuen Meldung anlegen.
+      match /bilder/{nr} {
+        allow read: if signedIn() && (isAdmin() || resource.data.uid == request.auth.uid);
+        allow create: if signedIn() && role() != 'neu'
+          && nr in ['0', '1', '2']
+          && !exists(/databases/$(database)/documents/feedback/$(id))
+          && getAfter(/databases/$(database)/documents/feedback/$(id)).data.uid == request.auth.uid
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['uid', 'ts', 'data'])
+          && request.resource.data.ts is number
+          && request.resource.data.data is string
+          && request.resource.data.data.size() <= 950000;
+        allow delete: if isAdmin();
+      }
     }
 
     // Büro: Kunden, Preise und Angebote. Nur Admins, für alle anderen gesperrt.
