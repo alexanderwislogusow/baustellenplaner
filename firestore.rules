@@ -20,7 +20,8 @@ service cloud.firestore {
       };
     }
     function can(c) {
-      return signedIn() && (isAdmin() ||
+      // Subunternehmer sehen grundsätzlich nur zugewiesene Projekte, auch wenn das Recht gesetzt wäre.
+      return signedIn() && (isAdmin() || !(c == 'alleprojekte' && role() == 'sub') &&
         cfg().get('caps', {}).get(role(), {}).get(c, defaults().get(role(), {}).get(c, false)));
     }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
@@ -70,8 +71,14 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
     match /settings/plantafel {
-      allow read: if signedIn() && role() != 'neu';
+      // Subunternehmer nicht: hier stehen alle Leute, Kunden und Adressen.
+      allow read: if signedIn() && !(role() in ['neu', 'sub']);
       allow write: if isAdmin();
+    }
+    // Eigene Einsätze eines Subunternehmers, von den Admin-Geräten aus der Plantafel abgeglichen.
+    match /plantafelEigen/{uid} {
+      allow get: if signedIn() && (isAdmin() || (request.auth.uid == uid && role() != 'neu'));
+      allow list, write: if isAdmin();
     }
     match /settings/{id} {
       allow read, write: if isAdmin();

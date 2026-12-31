@@ -362,3 +362,8 @@ textarea.t.fotokomm{height:auto;min-height:64px;resize:vertical;margin-bottom:8p
 .pawahl{display:flex;align-items:center;gap:12px;min-height:50px;padding:6px 12px;cursor:pointer}.pawahl input{flex:none;width:24px;height:24px;margin:0}.pawahl b{flex:1;min-width:0;overflow-wrap:anywhere}.pawahl span{color:var(--muted);font-size:.84rem}
 .pagrp{font-weight:700;font-size:.9rem;margin:14px 0 6px}
 .pafrei{width:100%;justify-content:center;text-align:center;margin-top:12px;min-height:48px}
+/* Zahl ungelesener Feedback-Meldungen */
+.fbzahl{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;box-sizing:border-box;border-radius:999px;background:#c61a1a;color:#fff;font-size:.75rem;font-weight:800;line-height:1;margin-left:8px;flex:none}.fbzahl[hidden]{display:none}
+.nav button{position:relative}.nav .fbzahl{position:absolute;top:5px;left:calc(50% + 5px);margin:0;border:2px solid var(--navbg);height:22px;min-width:22px}
+.side .fbzahl{margin-left:auto}
+.fbneutag{background:#c61a1a;color:#fff;border-radius:6px;padding:3px 8px;font-size:.78rem;font-weight:800}
