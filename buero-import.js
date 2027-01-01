@@ -1,13 +1,47 @@
 /* Büro: Dateien aus Plancraft (und anderen Programmen) lesen. Reine Lese-Logik ohne Datenbank.
-   CSV (UTF-8 oder Windows), Excel (.xlsx, erstes Blatt) und GAEB-XML (X80–X86). */
+   CSV (UTF-8, Windows, DOS oder Mac), Excel (.xlsx, erstes Blatt) und GAEB-XML (X80–X86). */
 window.BIMP=(function(){
   'use strict';
   function norm(v){return String(v==null?'':v).toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').replace(/[^a-z0-9]+/g,'')}
   function txt(v,n){return String(v==null?'':v).replace(/\r\n?/g,'\n').trim().slice(0,n||300)}
+  /* Windows-1252: Zeichen, deren Code nicht gleich dem Byte ist (0x80–0x9F). */
+  var W={};'€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ'.split('').forEach(function(c,i){W[c]=[0x80,0x82,0x83,0x84,0x85,0x86,0x87,0x88,0x89,0x8A,0x8B,0x8C,0x8E,0x91,0x92,0x93,0x94,0x95,0x96,0x97,0x98,0x99,0x9A,0x9B,0x9C,0x9E,0x9F][i]});
+  /* „MÃ¼ller“ -> „Müller“: UTF-8, das irgendwo als Windows-Text gelesen wurde. Nur Ã, Â und â€ als Anfang,
+     die kommen in deutschen Texten so nicht vor; „Ä“ vor einem Anführungszeichen bleibt dadurch unberührt. */
+  function umlaut(v){
+    var t=String(v==null?'':v),i,n;
+    for(i=0;i<3&&/[ÃÂâ]/.test(t);i++){
+      n=t.replace(/[ÃÂ][\u0080-\u00BF€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]|â[€\u0080‚\u0082][\u0080-\u00BF€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/g,function(m){
+        try{return new TextDecoder('utf-8',{fatal:true}).decode(new Uint8Array(m.split('').map(function(c){return W[c]||c.charCodeAt(0)})))}catch(e){return m}});
+      if(n===t)break;t=n}
+    return t;
+  }
+  /* Ganze Datensätze (auch verschachtelt) prüfen; gibt nur die geänderten Felder zurück, sonst null. */
+  function umlautTief(v){return typeof v==='string'?umlaut(v):Array.isArray(v)?v.map(umlautTief):v&&typeof v==='object'&&Object.getPrototypeOf(v)===Object.prototype?Object.keys(v).reduce(function(o,k){o[k]=umlautTief(v[k]);return o},{}):v}
+  function umlautPatch(x){var p={},n=0;Object.keys(x).forEach(function(k){if(k==='id')return;var s=JSON.stringify(x[k]);if(!s||!/[ÃÂâ]/.test(s))return;var u=umlautTief(x[k]);if(JSON.stringify(u)!==s){p[k]=u;n++}});return n?p:null}
+  /* Länge einer gültigen UTF-8-Folge (2–4 Byte) ab Stelle i, sonst 0. */
+  function folge(b,i){var c=b[i],n=c>=0xC2&&c<=0xDF?2:c>=0xE0&&c<=0xEF?3:c>=0xF0&&c<=0xF4?4:0;if(!n||i+n>b.length)return 0;for(var j=1;j<n;j++)if((b[i+j]&0xC0)!==0x80)return 0;return n}
   function text(buf){
-    var b=new Uint8Array(buf);
+    var b=new Uint8Array(buf),i,n,gut=0,schlecht=0;
     if(b[0]===0xFF&&b[1]===0xFE)return new TextDecoder('utf-16le').decode(buf);
-    try{return new TextDecoder('utf-8',{fatal:true}).decode(buf).replace(/^\uFEFF/,'')}catch(e){return new TextDecoder('windows-1252').decode(buf)}
+    if(b[0]===0xFE&&b[1]===0xFF)return new TextDecoder('utf-16be').decode(buf);
+    try{return umlaut(new TextDecoder('utf-8',{fatal:true}).decode(buf).replace(/^\uFEFF/,''))}catch(e){}
+    for(i=0;i<b.length;i++){if(b[i]<0x80)continue;n=folge(b,i);if(n){gut++;i+=n-1}else schlecht++}
+    var win=new TextDecoder('windows-1252');
+    /* Fast alles ist UTF-8, nur einzelne Zeichen sind kaputt: nur diese einzeln als Windows-Zeichen lesen. */
+    if(gut>schlecht){
+      var u=new TextDecoder('utf-8',{ignoreBOM:true}),out=[],ab=0;
+      for(i=0;i<b.length;i++){if(b[i]<0x80)continue;n=folge(b,i);if(n){i+=n-1;continue}
+        out.push(u.decode(b.subarray(ab,i)),win.decode(b.subarray(i,i+1)));ab=i+1}
+      out.push(u.decode(b.subarray(ab)));return umlaut(out.join('').replace(/^\uFEFF/,''));
+    }
+    /* Sonst Windows, altes DOS (CP850) oder Mac: was ergibt mehr deutsche Umlaute? Bei Gleichstand Windows. */
+    var T={dos:{0x84:'ä',0x94:'ö',0x81:'ü',0x8E:'Ä',0x99:'Ö',0x9A:'Ü',0xE1:'ß'},mac:{0x8A:'ä',0x9A:'ö',0x9F:'ü',0x80:'Ä',0x85:'Ö',0x86:'Ü',0xA7:'ß'},win:{0xE4:1,0xF6:1,0xFC:1,0xC4:1,0xD6:1,0xDC:1,0xDF:1}},z={dos:0,mac:0,win:0};
+    function bu(c){return(c>=65&&c<=90)||(c>=97&&c<=122)}
+    for(i=0;i<b.length;i++)if(b[i]>=0x80&&(bu(b[i-1])||bu(b[i+1])))for(var k in T)if(T[k][b[i]])z[k]++;
+    if(z.mac>z.win&&z.mac>=z.dos&&z.mac>0)return new TextDecoder('macintosh').decode(buf);
+    if(z.dos>z.win){var o=win.decode(buf).split('');for(i=0;i<b.length;i++)if(T.dos[b[i]])o[i]=T.dos[b[i]];return o.join('')}
+    return win.decode(buf);
   }
   function csv(t){
     t=t.replace(/^\uFEFF/,'').replace(/^sep=.\r?\n/i,'');
@@ -179,5 +213,5 @@ window.BIMP=(function(){
     if(!a&&n.length>5)a=f(function(p){var m=norm(p.name);return m.length>5&&(m.indexOf(n)>=0||n.indexOf(m)>=0)});
     return a?{p:a,sicher:false}:null;
   }
-  return{bid:bid,mkey:mkey,PF:PF,pstatus:pstatus,projekt:projekt,raeume:raeume,ARTEN:ARTEN,dokument:dokument,datum:datum,paket:paket,treffer:treffer,text:text,csv:csv,xlsx:xlsx,gaeb:gaeb,cent:cent,norm:norm,KF:KF,LF:LF,zuordnen:zuordnen,kunde:kunde,kname:kname,leistung:leistung,abgleich:abgleich,kkey:kkey,lkey:lkey};
+  return{bid:bid,mkey:mkey,PF:PF,pstatus:pstatus,projekt:projekt,raeume:raeume,ARTEN:ARTEN,dokument:dokument,datum:datum,paket:paket,treffer:treffer,text:text,umlaut:umlaut,umlautPatch:umlautPatch,csv:csv,xlsx:xlsx,gaeb:gaeb,cent:cent,norm:norm,KF:KF,LF:LF,zuordnen:zuordnen,kunde:kunde,kname:kname,leistung:leistung,abgleich:abgleich,kkey:kkey,lkey:lkey};
 })();
