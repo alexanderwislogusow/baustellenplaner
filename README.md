@@ -1,3 +1,3 @@
 # baustellenplaner
 Baustellenplaner für den Malerbetrieb (Firebase)
-Version 1.89.0
+Version 1.89.1
